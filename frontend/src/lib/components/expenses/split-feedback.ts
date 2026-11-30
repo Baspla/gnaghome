@@ -1,4 +1,4 @@
-import { allocateWeightedShares, type WeightedParticipant } from '../../../../../backend/src/apps/expenses/calculations';
+import { allocateWeightedShares, type WeightedParticipant } from '$shared/expenses/split';
 import { parseEuroCents } from './money';
 
 /** Positive is still unassigned; negative is assigned in excess. */

@@ -7,10 +7,9 @@
     import Button from '$lib/components/Button.svelte';
     import InlineText from '$lib/components/InlineText.svelte';
     import { formatEuro } from '$lib/components/expenses/money';
-    import type { ExpenseService } from '../../../../../../backend/src/apps/expenses/service';
-    type Entry = Extract<Awaited<ReturnType<ExpenseService['getHistory']>>, { ok: true }>['value'][number];
+    import type { HistoryEntry } from '$lib/components/expenses/types';
     const gateway = getGatewayManager();
-    let entries = $state<Entry[]>([]);
+    let entries = $state<HistoryEntry[]>([]);
     let names = $state<Record<string, string>>({});
     let error = $state('');
     let loading = $state(true);

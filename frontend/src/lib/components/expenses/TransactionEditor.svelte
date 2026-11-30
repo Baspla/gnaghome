@@ -11,7 +11,7 @@
     import SingleChoiceItem from '$lib/components/SingleChoiceItem.svelte';
     import { BedDouble, Car, Ellipsis, Euro, Gift, ShoppingBag, Utensils } from '@lucide/svelte';
     import { Checkbox } from 'bits-ui';
-    import { allocateWeightedShares } from '../../../../../backend/src/apps/expenses/calculations';
+    import { allocateWeightedShares } from '$shared/expenses/split';
     import { formatEuro, parseEuroCents } from './money';
     import { X, ImagePlus } from '@lucide/svelte';
     import { dateInputToISOString, toLocalDateInput } from './date';

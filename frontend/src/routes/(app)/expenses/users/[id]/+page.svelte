@@ -8,8 +8,7 @@
     import InlineText from '$lib/components/InlineText.svelte';
     import ProfilePicture from '$lib/components/ProfilePicture.svelte';
     import { formatEuro } from '$lib/components/expenses/money';
-    import type { ExpenseService } from '../../../../../../../backend/src/apps/expenses/service';
-    type UserPage = Extract<Awaited<ReturnType<ExpenseService['getUserPage']>>, { ok: true }>['value'];
+    import type { UserPage } from '$lib/components/expenses/types';
     const gateway = getGatewayManager();
     let data = $state<UserPage | null>(null);
     let loading = $state(true);
