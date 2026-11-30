@@ -55,12 +55,13 @@
 
 - Run only non-interactive commands. Do not invoke commands that wait for user input, key presses, or interactive scrolling/paging; use non-interactive flags and bounded output instead.
 - Before changing code, inspect nearby modules, their tests, package scripts, and relevant documentation. Follow established patterns unless this task is intentionally changing them.
-- Use **red-green-refactor TDD** for behavior changes:
+- Do not add or run frontend behavior tests, locally or in CI, and do not place them in the backend test suite. Existing frontend tests are retained outside the backend suite but are not part of the image build gate. Frontend type-checking and building are separate from behavior tests and remain required when relevant.
+- Use **red-green-refactor TDD** for backend and shared behavior changes:
   1. Add or adjust a focused test that describes the desired behavior.
   2. Run it and confirm it fails for the expected reason (red).
   3. Make the smallest implementation that makes it pass (green).
   4. Refactor while keeping the tests green.
-- Tests should exercise observable behavior and important failure/authorization paths. Do not weaken or delete a test just to get a green run. If a failing test is unrelated or the environment prevents running it, report that clearly.
+- Backend and shared tests should exercise observable behavior and important failure/authorization paths. Do not weaken or delete a test just to get a green run. If a failing test is unrelated or the environment prevents running it, report that clearly.
 - Keep changes scoped. Do not silently fold unrelated cleanup into a task, and do not overwrite unrelated user changes.
 - Update shared DTOs/contracts and their consumers together when changing API or realtime event shapes.
 - Prefer the backend's existing `Result`/never-throw conventions for service errors and Elysia's typed `status` handling at API boundaries; see `/docs/error-handling.md`.

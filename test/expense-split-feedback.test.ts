@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { customSplitDifference, weightedSplitPreview } from '../../../../frontend/src/lib/components/expenses/split-feedback';
+import { customSplitDifference, weightedSplitPreview } from '../frontend/src/lib/components/expenses/split-feedback';
 
 describe('expense split feedback', () => {
     it('reports exact remaining and excess cents, ignoring unselected values', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { fetchCurrentUserAdminStatus } from '../../../frontend/src/lib/server/admin-status';
+import { fetchCurrentUserAdminStatus } from '../frontend/src/lib/server/admin-status';
 
 describe('fetchCurrentUserAdminStatus', () => {
     it('forwards the session cookie and accepts admin status for the current user', async () => {

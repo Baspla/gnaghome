@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { categoryForKindChange, EXPENSE_CATEGORIES, categoryLabel } from '../../../../frontend/src/lib/components/expenses/categories';
+import { categoryForKindChange, EXPENSE_CATEGORIES, categoryLabel } from '../frontend/src/lib/components/expenses/categories';
 
 describe('expense categories', () => {
     it('offers the agreed categories with unique identifiers and colors', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { exampleLedger } from '../../../../frontend/src/lib/components/expenses/demo';
-import { calculateTransactionBalances } from './calculations';
-import { suggestSettlements } from './settlement';
+import { exampleLedger } from '../frontend/src/lib/components/expenses/demo';
+import { calculateTransactionBalances } from '../backend/src/apps/expenses/calculations';
+import { suggestSettlements } from '../backend/src/apps/expenses/settlement';
 
 describe('expense overview example', () => {
     it('shows consistent balances and whole-euro settlement suggestions', () => {

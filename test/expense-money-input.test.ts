@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { parseEuroCents } from '../../../../frontend/src/lib/components/expenses/money';
+import { parseEuroCents } from '../frontend/src/lib/components/expenses/money';
 
 describe('expense euro input', () => {
     it('parses exact cents without floating point', () => {

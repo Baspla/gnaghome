@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { parseCustomEmojiText } from '../../../frontend/src/lib/custom-emoji-text';
+import { parseCustomEmojiText } from '../frontend/src/lib/custom-emoji-text';
 
 const emojis = [
     { name: 'gnag_wave', url: '/api/v1/files/file-wave' },

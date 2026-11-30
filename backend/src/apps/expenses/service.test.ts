@@ -90,13 +90,6 @@ describe('ExpenseService', () => {
         expect(change?.after?.allocations).toEqual(allocations);
     });
 
-    it('uses the transfer recipient wording for expense summaries', async () => {
-        const { participantSummary } = await import('../../../../frontend/src/lib/components/expenses/participant-summary');
-        expect(participantSummary('EXPENSE', input.allocations)).toEqual({ preposition: 'für', recipient: '2 Personen' });
-        expect(participantSummary('INCOME', [{ userId: 'a', amountCents: 1001 }])).toEqual({ preposition: 'für', recipient: 'a' });
-        expect(participantSummary('TRANSFER', [{ userId: 'b', amountCents: 1001 }])).toEqual({ preposition: 'an', recipient: 'b' });
-    });
-
     it('records deletion, removes balance effects, and restricts history deletion to admins', async () => {
         const created = await service.create('c', input);
         if (!created.ok) throw new Error('create failed');

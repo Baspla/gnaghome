@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toLocalDateInput, dateInputToISOString } from '../../../../frontend/src/lib/components/expenses/date';
+import { toLocalDateInput, dateInputToISOString } from '../frontend/src/lib/components/expenses/date';
 
 describe('expense date input', () => {
     it('preserves the exact existing timestamp when the selected date is unchanged', () => {

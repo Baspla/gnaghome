@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { participantSelection } from '../../../../frontend/src/lib/components/expenses/participant-selection';
+import { participantSelection } from '../frontend/src/lib/components/expenses/participant-selection';
 
 describe('expense participant selection', () => {
     const people = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
