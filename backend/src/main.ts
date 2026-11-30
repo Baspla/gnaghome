@@ -36,6 +36,7 @@ const {
     crewnowPreferences: crewNowPreferencesService,
     callit: callItService,
     callitPreferences: callItPreferencesService,
+    expenses: expenseService,
     tasks: tasksService,
     notifications: notificationsService,
     reactions: reactionsService,
@@ -91,6 +92,7 @@ const app = createApp({
         if (targetType === 'callit.prediction') {
             return callItService.canViewPrediction(viewerUserId, targetId);
         }
+        if (targetType === 'expenses.transaction') return expenseService.canViewTransaction(viewerUserId, targetId);
         return false;
     },
     notificationsService,
@@ -100,6 +102,7 @@ const app = createApp({
     crewNowService,
     crewNowPreferencesService,
     callitService: callItService,
+    expenseService,
     callItPreferencesService: callItPreferencesService,
     rescheduleCallItSync: async (minutes) => {
         const result = await scheduleCallItSync(tasksService, minutes);

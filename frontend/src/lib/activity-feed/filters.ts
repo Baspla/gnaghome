@@ -13,11 +13,14 @@ export const ACTIVITY_FEED_FILTERS = [
         label: 'Call it',
         activityTypes: ['callit.prediction.created', 'callit.prediction.completed'],
     },
+    { id: 'expenses', label: 'Ausgaben', activityTypes: ['expenses.transaction.created'] },
     { id: 'other', label: 'Sonstige' },
 ] as const satisfies readonly ActivityFeedFilterDefinition[];
 
 export type ActivityFeedFilterId = typeof ACTIVITY_FEED_FILTERS[number]['id'];
-export type ActivityFeedFilterState = Record<ActivityFeedFilterId, boolean>;
+export type ActivityFeedFilterState = Record<ActivityFeedFilterId, boolean> & {
+    showOwnActivities: boolean;
+};
 
 export const ACTIVITY_FEED_FILTERS_STORAGE_KEY = 'activity-feed-filters';
 
@@ -34,7 +37,7 @@ function createState(definitions: readonly ActivityFeedFilterDefinition[]): Reco
 export function defaultActivityFeedFilterState(
     definitions: readonly ActivityFeedFilterDefinition[] = ACTIVITY_FEED_FILTERS,
 ): ActivityFeedFilterState {
-    return createState(definitions) as ActivityFeedFilterState;
+    return { ...createState(definitions), showOwnActivities: true } as ActivityFeedFilterState;
 }
 
 /** Keeps known booleans and ignores stale, unknown, or malformed stored values. */
@@ -49,6 +52,8 @@ export function normalizeActivityFeedFilterState(
         const stored = value[definition.id];
         if (typeof stored === 'boolean') state[definition.id] = stored;
     }
+    if (typeof value.showOwnActivities === 'boolean') state.showOwnActivities = value.showOwnActivities;
+    else state.showOwnActivities = true;
     return state as ActivityFeedFilterState;
 }
 
@@ -94,7 +99,18 @@ export function isActivityVisible(
 export function filterActivities<T extends { type: string }>(
     activities: readonly T[],
     state: Readonly<Record<string, boolean | undefined>>,
+    currentUserId?: string | null,
     definitions: readonly ActivityFeedFilterDefinition[] = ACTIVITY_FEED_FILTERS,
 ): T[] {
-    return activities.filter((activity) => isActivityVisible(activity.type, state, definitions));
+    return activities.filter((activity) => {
+        if (state.showOwnActivities === false && currentUserId
+            && 'actor' in activity
+            && typeof activity.actor === 'object'
+            && activity.actor !== null
+            && 'id' in activity.actor
+            && activity.actor.id === currentUserId) {
+            return false;
+        }
+        return isActivityVisible(activity.type, state, definitions);
+    });
 }

@@ -126,6 +126,14 @@ export class FilesService {
         return this.getOwnedUpload(fileId, uploaderUserId, true);
     }
 
+    /** Resolve a ready file already referenced by an owning app's resource. */
+    async getAttachedFile(
+        fileId: string,
+        uploaderUserId: string,
+    ): Promise<Result<FileSummary, BadRequestError | NotFoundError | ForbiddenError | InternalError>> {
+        return this.getOwnedUpload(fileId, uploaderUserId, false);
+    }
+
     /** Discard a caller-owned pending upload, never a file attached to a durable resource. */
     async discardPendingUpload(
         fileId: string,
@@ -168,7 +176,7 @@ export class FilesService {
             if (!file || file.status === 'deleting' || (file.status === 'pending' && (!file.expiresAt || file.expiresAt.getTime() <= Date.now()))) {
                 return err({ status: 404, code: 'NOT_FOUND', message: 'File upload not found' });
             }
-            if (file.uploadedByUserId !== uploaderUserId) {
+            if (file.uploadedByUserId !== uploaderUserId && requirePending) {
                 return err({ status: 403, code: 'FORBIDDEN', message: 'Only the uploader can attach this file' });
             }
             if (requirePending && file.status !== 'pending') {

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { ArrowLeftIcon } from '@lucide/svelte';
     import { page } from '$app/state';
     import { api } from '$lib/api';
     import { getGatewayManager } from '$lib/gateway/gateway-context.svelte';
@@ -99,10 +100,10 @@
 </svelte:head>
 
 <main class="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <a href="/callit" class="text-sm text-primary-700-300 hover:underline"><ArrowLeftIcon class="inline h-4 w-4" aria-hidden="true" /> Zurück zu Call it</a>
     <header class="flex flex-wrap items-end justify-between gap-4">
         <PageHeading title={data ? `${data.tracker.symbol}` : 'Tracker'} subtitle={data?.tracker.name ?? 'Kursverlauf und Vorhersagen'} />
         <div class="flex flex-wrap gap-2">
-            <a href="/callit" class="btn preset-outlined shrink-0">Zurück</a>
             {#if data?.tracker.isActive}
                 <a href={`/callit/create?tracker=${encodeURIComponent(data.tracker.id)}`} class="btn preset-filled shrink-0">Vorhersage für {data.tracker.symbol}</a>
             {/if}

@@ -59,6 +59,7 @@ describe('PlatformEventSchema', () => {
             'callit.tracker.changed',
             'callit.settings.changed',
             'callit.preferences.changed',
+            'expenses.changed',
         ] as const;
         const actions = ['CREATED', 'UPDATED', 'DELETED'] as const;
 

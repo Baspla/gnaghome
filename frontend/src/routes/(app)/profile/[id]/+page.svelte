@@ -7,6 +7,7 @@
     import InlineText from '$lib/components/InlineText.svelte';
     import CallItStatsCard from '$lib/components/callit/CallItStatsCard.svelte';
     import CrewNowStatsCard from '$lib/components/crewnow/CrewNowStatsCard.svelte';
+    import ExpenseStatsCard from '$lib/components/expenses/ExpenseStatsCard.svelte';
 
     let { data }: PageProps = $props();
     let refreshedProfile = $state<{ id: string; bio: string | null; accentColor: string } | null>(null);
@@ -77,6 +78,9 @@
             <p class="text-sm text-surface-600-400">Beigetreten am {joinedDate}</p>
             <CrewNowStatsCard userId={profile.id} />
             <CallItStatsCard userId={profile.id} />
+            {#key profile.id}
+                <ExpenseStatsCard userId={profile.id} />
+            {/key}
         </div>
     </section>
 </main>

@@ -7,6 +7,7 @@ import type { CrewNowService } from '../../apps/crewnow/service';
 import type { CallItService } from '../../apps/callit/service';
 import type { DiscussionsService } from '../discussions/service';
 import type { ReactionsService } from '../reactions/service';
+import type { ExpenseService } from '../../apps/expenses/service';
 
 type ActivityFeedUserService = Pick<UserService, 'getUserAsUser'>;
 type ActivityFeedServiceDependency = Pick<ActivityFeedService, 'getFeed'>;
@@ -50,6 +51,7 @@ export function createActivityFeedModule(
     discussionsService?: ActivityFeedDiscussionsService,
     reactionsService?: ActivityFeedReactionsService,
     callItService?: ActivityFeedCallItService,
+    expenseService?: Pick<ExpenseService, 'getActivityTarget'>,
 ) {
     return new Elysia({ prefix: '/activity-feed', name: Modules.ACTIVITY_FEED })
         .use(authMiddleware)
@@ -78,6 +80,7 @@ export function createActivityFeedModule(
                             ? activity.subjectUserId
                             : null;
                     if (!profileId) {
+                        if (activity.targetType === 'expenses.transaction' && activity.targetId && expenseService) return true;
                         if (activity.targetType === 'crewnow.post' && activity.targetId && crewNowService) {
                             const post = await crewNowService.getPostForActivity(viewerId, activity.targetId);
                             return post.ok;
@@ -102,6 +105,22 @@ export function createActivityFeedModule(
                         ? activity.subjectUserId
                         : null;
                 if (!profileId) {
+                    if (activity.type === 'expenses.transaction.created' && activity.targetId && expenseService) {
+                        const target = await expenseService.getActivityTarget(activity.targetId);
+                        if (!target.ok) return status(500, { error: target.error });
+                        const actorResult = activity.actorUserId ? await userService.getUserAsUser(user.id, activity.actorUserId) : null;
+                        const data = activity.data as import('./service').ActivityDataByType['expenses.transaction.created'];
+                        const people = await Promise.all(data.people.map(async (person) => {
+                            const result = await userService.getUserAsUser(user.id, person.id);
+                            return result.ok ? { ...toPublicUser(result.value)!, deleted: false } : { ...person, image: null, deleted: true };
+                        }));
+                        const reactionCount = target.value && reactionsService
+                            ? (await reactionsService.getCounts('expenses.transaction', [activity.targetId]))[activity.targetId] ?? 0 : 0;
+                        items.push(Object.assign({}, toActivitySummary(activity, actorResult?.ok ? toPublicUser(actorResult.value) : null, null, 0, reactionCount), {
+                            targetDeleted: !target.value, data: Object.assign({}, data, { people }),
+                        }));
+                        continue;
+                    }
                     if (activity.targetType !== 'crewnow.post' || !activity.targetId || !crewNowService) {
                         if (activity.targetType === 'callit.prediction' && activity.targetId && callItService
                             && await callItService.canViewPrediction(user.id, activity.targetId)) {

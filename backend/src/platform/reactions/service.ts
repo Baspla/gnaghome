@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../../db/connection';
-import { err, ok, type BadRequestError, type InternalError, type Result } from '../../lib/result';
+import { err, ok, type BadRequestError, type InternalError, type NotFoundError, type Result } from '../../lib/result';
 import { user } from '../users/schema';
 import type { BroadcastPublisher } from '../realtime/service';
 import { RealtimeChannels } from '$shared/constants';
@@ -34,10 +34,12 @@ export type ReactionChange = {
 };
 export type ReactionTarget = { targetType: string; targetId: string };
 
-type ReactionError = BadRequestError | InternalError;
+type ReactionError = BadRequestError | InternalError | NotFoundError;
 type CustomEmojiLookup = (name: string) => Promise<boolean>;
 type ReactionCreatedHandler = (target: ReactionTarget, actorUserId: string) => Promise<void>;
 type ReactionChangedHandler = (target: ReactionTarget, action: ReactionChangedEvent['action']) => Promise<void>;
+type Transaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0];
+type ReactionTargetGuard = (target: ReactionTarget, tx: Transaction) => boolean;
 
 function validTarget(targetType: unknown, targetId: unknown): targetType is string {
     return typeof targetType === 'string' && TARGET_TYPE_PATTERN.test(targetType)
@@ -73,6 +75,7 @@ export class ReactionsService {
         private readonly customEmojiExists: CustomEmojiLookup = async () => false,
         private readonly onCreated: ReactionCreatedHandler = async () => {},
         private readonly onChanged: ReactionChangedHandler = async () => {},
+        private readonly targetGuard: ReactionTargetGuard = () => true,
     ) {}
 
     async getReactions(targetType: string, targetId: string, viewerUserId: string): Promise<Result<ReactionCollection, ReactionError>> {
@@ -157,15 +160,16 @@ export class ReactionsService {
         let created = false;
         let change: ReactionChange;
         try {
-            change = await this.db.transaction(async (tx) => {
-                const [existing] = await tx.select().from(reaction).where(and(
+            const result = this.db.transaction((tx) => {
+                if (!this.targetGuard({ targetType, targetId }, tx)) return null;
+                const existing = tx.select().from(reaction).where(and(
                     eq(reaction.targetType, targetType),
                     eq(reaction.targetId, targetId),
                     eq(reaction.userId, actorUserId),
-                )).limit(1);
+                )).get();
 
                 if (existing?.emoji === emoji) {
-                    const [deleted] = await tx.delete(reaction).where(eq(reaction.id, existing.id)).returning({ id: reaction.id });
+                    const deleted = tx.delete(reaction).where(eq(reaction.id, existing.id)).returning({ id: reaction.id }).get();
                     if (!deleted) return { changed: false, reaction: null };
                     action = 'DELETED';
                     return { changed: true, reaction: null };
@@ -173,29 +177,31 @@ export class ReactionsService {
 
                 const now = this.clock();
                 if (existing) {
-                    await tx.update(reaction).set({ emoji, updatedAt: now }).where(eq(reaction.id, existing.id));
+                    tx.update(reaction).set({ emoji, updatedAt: now }).where(eq(reaction.id, existing.id)).run();
                     action = 'UPDATED';
                 } else {
-                    const [inserted] = await tx.insert(reaction).values({
+                    const inserted = tx.insert(reaction).values({
                         id: randomUUID(), targetType, targetId, userId: actorUserId, emoji, createdAt: now, updatedAt: now,
-                    }).onConflictDoNothing().returning({ id: reaction.id });
+                    }).onConflictDoNothing().returning({ id: reaction.id }).get();
                     if (inserted) {
                         action = 'CREATED';
                         created = true;
                         return { changed: true, reaction: { emoji } };
                     }
-                    const [concurrent] = await tx.select().from(reaction).where(and(
+                    const concurrent = tx.select().from(reaction).where(and(
                         eq(reaction.targetType, targetType),
                         eq(reaction.targetId, targetId),
                         eq(reaction.userId, actorUserId),
-                    )).limit(1);
+                    )).get();
                     if (!concurrent) throw new Error('Reaction was not inserted and no existing reaction was found');
                     if (concurrent.emoji === emoji) return { changed: false, reaction: { emoji } };
-                    await tx.update(reaction).set({ emoji, updatedAt: now }).where(eq(reaction.id, concurrent.id));
+                    tx.update(reaction).set({ emoji, updatedAt: now }).where(eq(reaction.id, concurrent.id)).run();
                     action = 'UPDATED';
                 }
                 return { changed: true, reaction: { emoji } };
             });
+            if (!result) return err({ status: 404, code: 'NOT_FOUND', message: 'Das Reaktionsziel ist nicht mehr verfügbar.' });
+            change = result;
         } catch {
             return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Die Reaktion konnte nicht gespeichert werden.' });
         }
@@ -225,6 +231,12 @@ export class ReactionsService {
             eq(reaction.targetId, targetId),
         )).returning({ id: reaction.id });
         return deleted.length;
+    }
+
+    deleteTargetReactionsInTransaction(targetType: string, targetId: string, tx: Transaction): number {
+        if (!validTarget(targetType, targetId)) return 0;
+        return tx.delete(reaction).where(and(eq(reaction.targetType, targetType), eq(reaction.targetId, targetId)))
+            .returning({ id: reaction.id }).all().length;
     }
 
     private async publishChanged(target: ReactionTarget, action: ReactionChangedEvent['action']): Promise<void> {

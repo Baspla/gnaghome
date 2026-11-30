@@ -27,6 +27,15 @@ class ActivityFeedFiltersStore {
         const next: ActivityFeedFilterState = { ...this.state };
         next[id] = !next[id];
         this.state = next;
+        this.persist();
+    }
+
+    toggleOwnActivities(): void {
+        this.state = { ...this.state, showOwnActivities: !this.state.showOwnActivities };
+        this.persist();
+    }
+
+    private persist(): void {
         try {
             localStorage.setItem(ACTIVITY_FEED_FILTERS_STORAGE_KEY, serializeActivityFeedFilterState(this.state));
         } catch (error) {

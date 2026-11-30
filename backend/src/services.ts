@@ -14,6 +14,7 @@ import { ReactionsService } from './platform/reactions/service';
 import { CallItService } from './apps/callit/service';
 import { CallItPreferencesService } from './apps/callit/preferences';
 import { YahooFinanceMarketData } from './integrations/yahoo-finance/client';
+import { ExpenseService, EXPENSE_REACTION_TARGET, expenseTransactionExists } from './apps/expenses/service';
 
 export function createServices(
     db: AppDatabase,
@@ -48,11 +49,13 @@ export function createServices(
             if (target.targetType !== 'crewnow.post') return;
             await crewnow.notifyStatsChangedForPost(target.targetId);
         },
+        (target, tx) => target.targetType !== EXPENSE_REACTION_TARGET || expenseTransactionExists(tx, target.targetId),
     );
     crewnow = new CrewNowService(db, files, activityFeed, discussions, notifications, broadcast, reactions);
     const crewnowPreferences = new CrewNowPreferencesService(db, broadcast);
     const callit = new CallItService(db, new YahooFinanceMarketData(), discussions, activityFeed, notifications, broadcast, reactions);
     const callitPreferences = new CallItPreferencesService(db, broadcast);
+    const expenses = new ExpenseService(db, undefined, broadcast, files, { activities: activityFeed, notifications, reactions });
     discussions.setTargetOwnerResolver(async (targetType, targetId) =>
         targetType === 'crewnow.post' ? crewnow.getPostOwnerUserId(targetId) : null);
     discussions.setTargetUrlResolver(async (targetType, targetId) => {
@@ -67,5 +70,5 @@ export function createServices(
         }
     });
 
-    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, tasks, notifications };
+    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, tasks, notifications };
 }

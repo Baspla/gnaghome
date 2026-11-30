@@ -105,6 +105,12 @@ export const CallItPreferencesChangedEventSchema = t.Object({
 });
 export type CallItPreferencesChangedEvent = typeof CallItPreferencesChangedEventSchema.static;
 
+export const ExpensesChangedEventSchema = t.Object({
+    ...EventBaseSchema,
+    type: t.Literal('expenses.changed'),
+});
+export type ExpensesChangedEvent = typeof ExpensesChangedEventSchema.static;
+
 /** Discriminated union of thin, actionable platform events sent through Centrifugo. */
 export const PlatformEventSchema = t.Union([
     ActivityFeedChangedEventSchema,
@@ -122,6 +128,7 @@ export const PlatformEventSchema = t.Union([
     CallItTrackerChangedEventSchema,
     CallItSettingsChangedEventSchema,
     CallItPreferencesChangedEventSchema,
+    ExpensesChangedEventSchema,
 ]);
 
 export type PlatformEvent = typeof PlatformEventSchema.static;
@@ -142,4 +149,5 @@ export const PLATFORM_EVENT_TYPES = [
     'callit.tracker.changed',
     'callit.settings.changed',
     'callit.preferences.changed',
+    'expenses.changed',
 ] as const satisfies readonly PlatformEvent['type'][];

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { page } from '$app/state';
     import { onDestroy, onMount } from 'svelte';
     import { api } from '$lib/api';
     import { getGatewayManager } from '$lib/gateway/gateway-context.svelte';
@@ -7,6 +8,8 @@
     import PageHeading from '$lib/components/PageHeading.svelte';
     import ProfilePicture from '$lib/components/ProfilePicture.svelte';
     import Username from '$lib/components/Username.svelte';
+    import InlineText from '$lib/components/InlineText.svelte';
+    import { formatEuro } from '$lib/components/expenses/money';
     import { directionAdjective, trackerSymbolPreview } from '$lib/components/callit/format';
     import { filterActivities } from '$lib/activity-feed/filters';
     import { activityFeedFilters } from '$lib/settings/activity-feed-filters.svelte';
@@ -15,13 +18,14 @@
 
     type Activity = {
         id: string;
-        type: 'crewnow.image_posted' | 'profile.updated' | 'profile.birthday' | 'callit.prediction.created' | 'callit.prediction.completed';
+        type: 'crewnow.image_posted' | 'profile.updated' | 'profile.birthday' | 'callit.prediction.created' | 'callit.prediction.completed' | 'expenses.transaction.created';
         actor: { id: string; name: string; image: string | null } | null;
         subject: { id: string; name: string; image: string | null } | null;
         target: { type: string; id: string } | null;
         discussionId: string | null;
         commentCount: number;
         reactionCount: number;
+        targetDeleted?: boolean;
         data: {
             changedFields?: Array<'name' | 'image'>;
             imageFileId?: string;
@@ -31,6 +35,13 @@
             trackerName?: string;
             direction?: 'UP' | 'DOWN';
             successful?: boolean;
+            kind?: 'EXPENSE' | 'INCOME' | 'TRANSFER';
+            title?: string;
+            amountCents?: number;
+            payerUserId?: string;
+            participantUserIds?: string[];
+            actorName?: string;
+            people?: Array<{ id: string; name: string; image: string | null; deleted: boolean }>;
         };
         occurredAt: string;
     };
@@ -45,7 +56,8 @@
     let loadingMore = $state(false);
     let errorMessage = $state<string | null>(null);
     let hasLoadedOnce = false;
-    let visibleActivities = $derived(filterActivities(activities, activityFeedFilters.state));
+    let currentUserId = $derived(page.data.user?.id ?? null);
+    let visibleActivities = $derived(filterActivities(activities, activityFeedFilters.state, currentUserId));
 
     const dateFormatter = new Intl.DateTimeFormat('de-DE', {
         dateStyle: 'medium',
@@ -61,6 +73,9 @@
     }
 
     function activityHref(activity: Activity): string | null {
+        if (activity.type === 'expenses.transaction.created' && activity.target?.type === 'expenses.transaction' && !activity.targetDeleted) {
+            return `/expenses/transactions/${encodeURIComponent(activity.target.id)}`;
+        }
         if (activity.type === 'crewnow.image_posted' && activity.target?.type === 'crewnow.post') {
             return `/crewnow/posts/${encodeURIComponent(activity.target.id)}`;
         }
@@ -76,6 +91,7 @@
             return `${activity.commentCount} ${activity.commentCount === 1 ? 'Kommentar' : 'Kommentare'} öffnen`;
         }
         if (activity.target?.type === 'callit.prediction') return 'Tracker öffnen';
+        if (activity.target?.type === 'expenses.transaction') return 'Transaktion öffnen';
         return activity.target?.type === 'crewnow.post' ? 'CrewNow öffnen' : 'Profil öffnen';
     }
 
@@ -142,7 +158,7 @@
             const separator = event.entityId.indexOf(':');
             if (separator < 0) return;
             const targetType = event.entityId.slice(0, separator);
-            if (targetType !== 'crewnow.post' && targetType !== 'callit.prediction') return;
+            if (targetType !== 'crewnow.post' && targetType !== 'callit.prediction' && targetType !== 'expenses.transaction') return;
             let targetId: string;
             try {
                 targetId = decodeURIComponent(event.entityId.slice(separator + 1));
@@ -251,6 +267,8 @@
                                             image={activity.subject.image}
                                             class="font-semibold text-surface-950-50"
                                         />
+                                    {:else if activity.type === 'expenses.transaction.created'}
+                                        <span class="font-semibold text-surface-950-50">{activity.data.actorName ?? 'Unbekannt'}</span>
                                     {/if}
                                 {/if}
                                 {#if activity.type === 'profile.updated' && activity.subject && activity.actor?.id !== activity.subject.id}
@@ -292,6 +310,15 @@
                                     <span>{callItPredictionNoun(activity)} auf </span>
                                     {@render trackerLabel(activity)}
                                     <span> platziert.</span>
+                                {:else if activity.type === 'expenses.transaction.created'}
+                                    <span> hat {activity.data.kind === 'EXPENSE' ? 'eine Ausgabe' : activity.data.kind === 'INCOME' ? 'eine Einnahme' : 'eine Überweisung'} </span>
+                                    {#if href}<a href={href} class="font-semibold text-primary-700-300 hover:underline"><InlineText text={activity.data.title ?? 'Transaktion'} /></a>{:else}<span class="font-semibold"><InlineText text={activity.data.title ?? 'Transaktion'} /></span>{/if}
+                                    <span> über {formatEuro(activity.data.amountCents ?? 0)} erstellt</span>
+                                    {#if activity.data.people?.length}
+                                        <span> – beteiligt: </span>
+                                        {#each activity.data.people as person, index (person.id)}{#if index > 0}<span>, </span>{/if}{#if person.deleted}<span class="font-semibold text-surface-950-50">{person.name}</span>{:else}<Username userId={person.id} name={person.name} image={person.image} class="font-semibold text-surface-950-50" />{/if}{/each}
+                                    {/if}<span>.</span>
+                                    {#if activity.targetDeleted}<span class="text-surface-600-400"> (Transaktion gelöscht)</span>{/if}
                                 {:else if activity.type === 'callit.prediction.completed'}
                                     {@const predictionOwner = activity.subject ?? activity.actor}
                                     {#if predictionOwner}
@@ -325,7 +352,7 @@
                                     class="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm text-surface-600-400 transition-colors hover:bg-surface-200-800 hover:text-primary-700-300 sm:px-3"
                                     aria-label={activityLinkLabel(activity)}
                                 >
-                                    {#if activity.target?.type === 'crewnow.post' || activity.target?.type === 'callit.prediction'}
+                                    {#if activity.target?.type === 'crewnow.post' || activity.target?.type === 'callit.prediction' || activity.target?.type === 'expenses.transaction'}
                                         <Heart class="h-4 w-4" aria-hidden="true" />
                                         <span>{activity.reactionCount}</span>
                                     {/if}

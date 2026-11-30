@@ -13,6 +13,7 @@ import { createDiscussionsModule } from './platform/discussions/module';
 import { createNotificationsModule } from './platform/notifications/module';
 import { createCustomEmojiModule } from './platform/custom-emoji/module';
 import { createReactionsModule } from './platform/reactions/module';
+import { createExpenseModule } from './apps/expenses/module';
 
 const logger = createLogger('app');
 
@@ -58,6 +59,7 @@ export type AppDependencies = {
     crewNowService: CrewNowServiceDependency;
     crewNowPreferencesService: CrewNowPreferencesServiceDependency;
     callitService: CallItServiceDependency;
+    expenseService: import('./apps/expenses/service').ExpenseService;
     callItPreferencesService: CallItPreferencesServiceDependency;
     rescheduleCallItSync: (minutes: number) => Promise<void>;
     discussionsService: DiscussionsServiceDependency;
@@ -115,7 +117,7 @@ export function createApp(dependencies: AppDependencies) {
                         .get('/health', () => ({ status: 'ok' }))
                         .get('/status', () => ({ status: 'online' }))
                         .use(createUserModule(authMiddleware, dependencies.userService))
-                        .use(createActivityFeedModule(authMiddleware, dependencies.activityFeedService, dependencies.userService, dependencies.crewNowService, dependencies.discussionsFeedService, dependencies.reactionsService, dependencies.callitService))
+                        .use(createActivityFeedModule(authMiddleware, dependencies.activityFeedService, dependencies.userService, dependencies.crewNowService, dependencies.discussionsFeedService, dependencies.reactionsService, dependencies.callitService, dependencies.expenseService))
                         .use(createDiscussionsModule(authMiddleware, dependencies.discussionsService, dependencies.canViewDiscussionTarget))
                         .use(createReactionsModule(authMiddleware, dependencies.reactionsService, dependencies.canViewReactionTarget))
                         .use(createNotificationsModule(authMiddleware, dependencies.notificationsService, dependencies.vapidPublicKey))
@@ -123,6 +125,7 @@ export function createApp(dependencies: AppDependencies) {
                         .use(createCustomEmojiModule(authMiddleware, dependencies.customEmojiService))
                         .use(createCrewNowModule(authMiddleware, dependencies.crewNowService, dependencies.crewNowPreferencesService))
                         .use(createCallItModule(authMiddleware, dependencies.callitService, dependencies.callItPreferencesService, dependencies.rescheduleCallItSync))
+                        .use(createExpenseModule(authMiddleware, dependencies.expenseService))
                         .use(dependencies.realtimeModule(authMiddleware, dependencies.generateRealtimeToken))
                 )
         );

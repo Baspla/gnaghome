@@ -113,6 +113,20 @@
       "when": 1795612877464,
       "tag": "0015_careless_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796056553080,
+      "tag": "0016_abnormal_eternals",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796061859257,
+      "tag": "0017_tricky_sauron",
+      "breakpoints": true
     }
   ]
 }

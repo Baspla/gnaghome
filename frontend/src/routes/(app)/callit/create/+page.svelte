@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { ArrowDown, ArrowUp } from '@lucide/svelte';
+    import { ArrowDown, ArrowLeftIcon, ArrowUp } from '@lucide/svelte';
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
     import { api } from '$lib/api';
@@ -165,9 +165,9 @@
 </svelte:head>
 
 <main class="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <a href="/callit" class="text-sm text-primary-700-300 hover:underline"><ArrowLeftIcon class="inline h-4 w-4" aria-hidden="true" /> Zurück zu Call it</a>
     <header class="flex flex-wrap items-end justify-between gap-4">
         <PageHeading title="Neue Vorhersage" subtitle="Wähle Tracker, Richtung, Laufzeit und Einsatz." />
-        <a href="/callit" class="btn preset-outlined shrink-0">Zurück</a>
     </header>
 
     {#if loading}

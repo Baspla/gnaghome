@@ -40,6 +40,7 @@ function makeTestApp() {
             updateProfile: async (_userId, profile) => ok(profile),
         },
         activityFeedService: { getFeed: getActivityFeed },
+        expenseService: {} as AppDependencies['expenseService'],
         discussionsService: {} as AppDependencies['discussionsService'],
         discussionsFeedService: { getMessageCounts: async () => ({}) },
         reactionsService: {

@@ -18,6 +18,7 @@
         callit: 'Call it',
         crewnow: 'CrewNow',
         discussions: 'Diskussionen',
+        expenses: 'Ausgaben',
     };
 
     let topics = $state<Topic[]>([]);

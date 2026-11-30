@@ -21,6 +21,7 @@ export const ACTIVITY_TYPES = [
     'calendar.event_started',
     'callit.prediction.created',
     'callit.prediction.completed',
+    'expenses.transaction.created',
 ] as const;
 
 export type ActivityType = typeof ACTIVITY_TYPES[number];
@@ -31,6 +32,7 @@ export type ActivityDataByType = {
     'profile.birthday': Record<string, never>;
     'games.game_added': { gameId: string };
     'calendar.event_started': { title: string };
+    'expenses.transaction.created': { kind: 'EXPENSE' | 'INCOME' | 'TRANSFER'; title: string; amountCents: number; payerUserId: string; participantUserIds: string[]; actorName: string; people: Array<{ id: string; name: string }> };
     'callit.prediction.created': {
         trackerId: string;
         trackerSymbol: string;
@@ -57,6 +59,12 @@ type ActivityInputBase<TType extends ActivityType> = {
 };
 
 export type RecordActivityInput =
+    | (ActivityInputBase<'expenses.transaction.created'> & {
+        actorUserId: string;
+        subjectUserId?: null;
+        target: ActivityTarget & { type: 'expenses.transaction' };
+        data: ActivityDataByType['expenses.transaction.created'];
+    })
     | (ActivityInputBase<'crewnow.image_posted'> & {
         actorUserId: string;
         subjectUserId?: string | null;
@@ -143,6 +151,23 @@ function isValidActivityData(type: ActivityType, data: unknown): data is Activit
     if (!isPlainObject(data)) return false;
 
     if (EMPTY_DATA_TYPES.has(type)) return Object.keys(data).length === 0;
+    if (type === 'expenses.transaction.created') {
+        return Object.keys(data).length === 7
+            && (data.kind === 'EXPENSE' || data.kind === 'INCOME' || data.kind === 'TRANSFER')
+            && typeof data.title === 'string' && data.title.trim().length > 0 && data.title.length <= 200
+            && Number.isSafeInteger(data.amountCents) && (data.amountCents as number) > 0 && (data.amountCents as number) <= 100_000_000
+            && typeof data.payerUserId === 'string' && data.payerUserId.trim().length > 0
+            && Array.isArray(data.participantUserIds) && data.participantUserIds.length > 0 && data.participantUserIds.length <= 100
+            && data.participantUserIds.every((id) => typeof id === 'string' && id.trim().length > 0)
+            && new Set(data.participantUserIds).size === data.participantUserIds.length
+            && typeof data.actorName === 'string' && data.actorName.trim().length > 0
+            && Array.isArray(data.people)
+            && data.people.length === new Set([data.payerUserId, ...data.participantUserIds]).size
+            && data.people.every((person) => isPlainObject(person) && Object.keys(person).length === 2
+                && typeof person.id === 'string' && typeof person.name === 'string' && person.name.trim().length > 0
+                && (person.id === data.payerUserId || (data.participantUserIds as string[]).includes(person.id)))
+            && new Set(data.people.map((person) => person.id)).size === data.people.length;
+    }
     if (type === 'crewnow.image_posted') {
         return Object.keys(data).length === 1
             && typeof data.imageFileId === 'string'
@@ -204,6 +229,7 @@ function isNamespacedTargetType(type: ActivityType, value: unknown): value is st
         'calendar.event_started': 'calendar.event',
         'callit.prediction.created': 'callit.prediction',
         'callit.prediction.completed': 'callit.prediction',
+        'expenses.transaction.created': 'expenses.transaction',
     };
     const expectedTargetType = targetTypes[type];
     return expectedTargetType !== undefined && value === expectedTargetType;
@@ -261,6 +287,7 @@ function hasValidActivityReferences(input: {
         return input.target?.type === 'calendar.event';
     }
     if (input.type === 'crewnow.image_posted') return input.actorUserId != null && input.target?.type === 'crewnow.post';
+    if (input.type === 'expenses.transaction.created') return input.actorUserId != null && input.target?.type === 'expenses.transaction';
     if (input.type === 'games.game_added') return input.actorUserId != null && input.target?.type === 'games.library_entry';
     if (input.type === 'callit.prediction.created') {
         return input.actorUserId != null && input.target?.type === 'callit.prediction';
@@ -310,7 +337,16 @@ export class ActivityFeedService {
 
 
 
-    async recordActivity(input: RecordActivityInput): Promise<Result<ActivityFeedRecord, BadRequestError | InternalError>> {
+    /** Transactional callers publish the feed change only after committing. */
+    recordActivity(input: RecordActivityInput, db: Parameters<Parameters<AppDatabase['transaction']>[0]>[0]): Result<ActivityFeedRecord, BadRequestError | InternalError>;
+    recordActivity(input: RecordActivityInput): Promise<Result<ActivityFeedRecord, BadRequestError | InternalError>>;
+    recordActivity(input: RecordActivityInput, db?: Parameters<Parameters<AppDatabase['transaction']>[0]>[0]): Result<ActivityFeedRecord, BadRequestError | InternalError> | Promise<Result<ActivityFeedRecord, BadRequestError | InternalError>> {
+        if (db) return this.writeActivity(input, db);
+        const result = this.writeActivity(input, this.db);
+        return result.ok ? this.invalidateFeed().then(() => result) : Promise.resolve(result);
+    }
+
+    private writeActivity(input: RecordActivityInput, db: Pick<AppDatabase, 'select' | 'insert'>): Result<ActivityFeedRecord, BadRequestError | InternalError> {
         if (!isPlainObject(input)
             || !isActivityType(input.type)
             || !isValidActivityData(input.type, input.data)
@@ -339,15 +375,15 @@ export class ActivityFeedService {
             : null;
         try {
             if (input.type === 'crewnow.image_posted' && input.target?.type === 'crewnow.post') {
-                const [existing] = await this.db.select().from(activityFeedItem)
+                const existing = db.select().from(activityFeedItem)
                     .where(and(
                         eq(activityFeedItem.type, 'crewnow.image_posted'),
                         eq(activityFeedItem.targetType, 'crewnow.post'),
                         eq(activityFeedItem.targetId, input.target.id),
-                    )).limit(1);
+                    )).get();
                 if (existing) return ok(toRecord(existing));
             }
-            const row = this.db.insert(activityFeedItem).values({
+            const row = db.insert(activityFeedItem).values({
                 id: crypto.randomUUID(),
                 type: input.type,
                 actorUserId: input.actorUserId ?? null,
@@ -362,18 +398,16 @@ export class ActivityFeedService {
             if (!row) {
                 return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Failed to record activity' });
             }
-            const activity = toRecord(row);
-            await this.invalidateFeed();
-            return ok(activity);
+            return ok(toRecord(row));
         } catch (error) {
             if (input.type === 'crewnow.image_posted' && input.target?.type === 'crewnow.post') {
                 try {
-                    const [existing] = await this.db.select().from(activityFeedItem)
+                    const existing = db.select().from(activityFeedItem)
                         .where(and(
                             eq(activityFeedItem.type, 'crewnow.image_posted'),
                             eq(activityFeedItem.targetType, 'crewnow.post'),
                             eq(activityFeedItem.targetId, input.target.id),
-                        )).limit(1);
+                        )).get();
                     if (existing) return ok(toRecord(existing));
                 } catch {
                     // Fall through to the standard recording error.
