@@ -2,11 +2,14 @@
     import { onDestroy, onMount } from 'svelte';
     import { api } from '$lib/api';
     import { getGatewayManager } from '$lib/gateway/gateway-context.svelte';
+    import ActivityFeedFilters from '$lib/components/activity-feed/ActivityFeedFilters.svelte';
     import Button from '$lib/components/Button.svelte';
     import PageHeading from '$lib/components/PageHeading.svelte';
     import ProfilePicture from '$lib/components/ProfilePicture.svelte';
     import Username from '$lib/components/Username.svelte';
     import { directionAdjective, trackerSymbolPreview } from '$lib/components/callit/format';
+    import { filterActivities } from '$lib/activity-feed/filters';
+    import { activityFeedFilters } from '$lib/settings/activity-feed-filters.svelte';
     import { ChevronRight, Heart, MessageCircle } from '@lucide/svelte';
     import { setPageTitle } from '$lib/utils';
 
@@ -42,6 +45,7 @@
     let loadingMore = $state(false);
     let errorMessage = $state<string | null>(null);
     let hasLoadedOnce = false;
+    let visibleActivities = $derived(filterActivities(activities, activityFeedFilters.state));
 
     const dateFormatter = new Intl.DateTimeFormat('de-DE', {
         dateStyle: 'medium',
@@ -145,7 +149,7 @@
             } catch {
                 return;
             }
-            if (activities.some((activity) => activity.target?.type === targetType && activity.target.id === targetId)) {
+            if (visibleActivities.some((activity) => activity.target?.type === targetType && activity.target.id === targetId)) {
                 void loadActivities(false);
             }
         });
@@ -192,18 +196,23 @@
 {/snippet}
 
 <main class="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
-    <header>
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <PageHeading title="Aktivitäten" />
+        <ActivityFeedFilters />
     </header>
 
     <section class="overflow-hidden rounded-2xl border border-surface-300-700/40 bg-surface-100-900/30" aria-label="Aktivitätsliste">
         {#if loading}
             <p class="px-6 py-12 text-center text-surface-600-400" role="status">Aktivitäten werden geladen …</p>
-        {:else if activities.length === 0 && !errorMessage}
-            <p class="px-6 py-12 text-center text-surface-600-400">Noch keine Aktivitäten vorhanden.</p>
+        {:else if visibleActivities.length === 0 && !errorMessage}
+            <p class="px-6 py-12 text-center text-surface-600-400">
+                {activities.length === 0
+                    ? 'Noch keine Aktivitäten vorhanden.'
+                    : 'Für die gewählten Filter gibt es keine Aktivitäten.'}
+            </p>
         {:else}
             <ol class="divide-y divide-surface-300-700/40">
-                {#each activities as activity (activity.id)}
+                {#each visibleActivities as activity (activity.id)}
                     {@const href = activityHref(activity)}
                     <li class="flex items-stretch gap-3 px-4 py-5 sm:gap-4 sm:px-6">
                         <div class="flex shrink-0 -space-x-2">
