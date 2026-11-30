@@ -7,6 +7,7 @@
     import InlineText from "$lib/components/InlineText.svelte";
     import PageHeading from "$lib/components/PageHeading.svelte";
     import PhotoInspector from "$lib/components/PhotoInspector.svelte";
+    import ProfilePicture from "$lib/components/ProfilePicture.svelte";
     import { formatEuro } from "$lib/components/expenses/money";
     import { participantSummary } from "$lib/components/expenses/participant-summary";
     import type { Overview } from "$lib/components/expenses/types";
@@ -142,14 +143,22 @@
                     >
                         Noch keine Salden.
                     </p>{:else}<ul class="divide-y divide-surface-300-700/40">
-                        {#each overview.balances as balance (balance.userId)}<li
-                                class="flex justify-between gap-4 px-5 py-3.5"
+                        {#each overview.balances as balance (balance.userId)}{@const person = overview.users.find((user) => user.id === balance.userId)}<li
+                                class="flex items-center justify-between gap-4 px-5 py-3.5"
                             >
-                                <a
-                                    class="font-medium text-primary-700-300 hover:underline"
-                                    href={`/expenses/users/${encodeURIComponent(balance.userId)}`}
-                                    >{nameFor(balance.userId)}</a
-                                ><span
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <ProfilePicture
+                                        userId={person?.id}
+                                        image={person?.image}
+                                        name={person?.name ?? "Unbekannt"}
+                                        size="h-9 w-9"
+                                    />
+                                    <a
+                                        class="font-medium text-primary-700-300 hover:underline"
+                                        href={`/expenses/users/${encodeURIComponent(balance.userId)}`}
+                                        >{person?.name ?? "Unbekannt"}</a
+                                    >
+                                </div><span
                                     class="text-sm font-semibold {balance.balanceCents >
                                     0
                                         ? 'text-success-700-300'

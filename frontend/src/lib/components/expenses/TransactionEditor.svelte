@@ -7,6 +7,7 @@
     import EmojiInput from '$lib/components/EmojiInput.svelte';
     import EmojiTextarea from '$lib/components/EmojiTextarea.svelte';
     import InlineText from '$lib/components/InlineText.svelte';
+    import ProfileAvatar from '$lib/components/ProfileAvatar.svelte';
     import SingleChoice from '$lib/components/SingleChoice.svelte';
     import SingleChoiceItem from '$lib/components/SingleChoiceItem.svelte';
     import { BedDouble, Car, Ellipsis, Euro, Gift, ShoppingBag, Utensils } from '@lucide/svelte';
@@ -172,6 +173,7 @@
 {:else}
     {#if error}<p bind:this={errorElement} tabindex="-1" role="alert" class="rounded-xl bg-error-100-900 p-3 text-error-800-200 focus:outline-none focus:ring-2 focus:ring-error-500">{error}</p>{/if}
     {#if preview}
+        {@const payer = overview.users.find((person) => person.id === preview?.payerUserId)}
         <section class="space-y-4 rounded-2xl border border-surface-300-700/40 bg-surface-100-900/30 p-5">
             <h2 class="text-2xl font-semibold"><InlineText text={preview.title} /></h2>
             <p class="text-3xl font-bold">{formatEuro(preview.amountCents)}</p>
@@ -179,17 +181,36 @@
             {#if preview.note}<p class="whitespace-pre-wrap"><InlineText text={preview.note} /></p>{/if}
             {#if attachments.length}<div><h3 class="font-semibold">Fotos</h3><div class="mt-2 flex flex-wrap gap-3">{#each attachments as photo (photo.id)}<img src={photo.url} alt="Transaktionsfoto" class="h-20 w-20 rounded-xl object-cover" />{/each}</div></div>{/if}
             <p class="text-sm text-surface-600-400">{new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(preview.occurredAt))} · Kategorie: {categoryLabel(preview.category)}</p>
-            <p>{preview.kind === 'INCOME' ? 'Erhalten von' : preview.kind === 'TRANSFER' ? 'Gesendet von' : 'Bezahlt von'} {overview.users.find((person) => person.id === preview?.payerUserId)?.name}</p>
-            <h3 class="font-semibold">Bezahlt für</h3>
-            <ul class="divide-y divide-surface-300-700/40">{#each preview.allocations as allocation (allocation.userId)}<li class="flex justify-between gap-4 py-2"><span>{overview.users.find((person) => person.id === allocation.userId)?.name}</span><span>{formatEuro(allocation.amountCents)}</span></li>{/each}</ul>
+            <div class="flex flex-wrap items-center gap-2">
+                <span>{preview.kind === 'INCOME' ? 'Erhalten von' : preview.kind === 'TRANSFER' ? 'Gesendet von' : 'Bezahlt von'}</span>
+                <span aria-hidden="true"><ProfileAvatar image={payer?.image} name={payer?.name ?? 'Unbekannt'} size="h-8 w-8 text-sm" /></span>
+                <span>{payer?.name ?? 'Unbekannt'}</span>
+            </div>
+            <h3 class="font-semibold">{preview.kind === 'TRANSFER' ? 'Empfänger' : 'Beteiligte Personen'}</h3>
+            <ul class="divide-y divide-surface-300-700/40">
+                {#each preview.allocations as allocation (allocation.userId)}
+                    {@const person = overview.users.find((user) => user.id === allocation.userId)}
+                    <li class="flex items-center justify-between gap-4 py-2">
+                        <span class="flex min-w-0 items-center gap-2"><span aria-hidden="true" class="shrink-0"><ProfileAvatar image={person?.image} name={person?.name ?? 'Unbekannt'} size="h-8 w-8 text-sm" /></span><span class="truncate">{person?.name ?? 'Unbekannt'}</span></span>
+                        <span class="shrink-0">{formatEuro(allocation.amountCents)}</span>
+                    </li>
+                {/each}
+            </ul>
             <div class="flex flex-wrap gap-2"><Button variant="outlined" onclick={() => preview = null} disabled={busy}>Zurück</Button><Button onclick={save} disabled={busy}>{busy ? 'Speichern …' : transactionId ? 'Änderung speichern' : 'Transaktion erstellen'}</Button></div>
         </section>
     {:else}
+        {@const payer = overview.users.find((person) => person.id === payerUserId)}
         <form class="space-y-5" onsubmit={(event) => { event.preventDefault(); preparePreview(); }}>
             <div><label for="expense-amount" class="text-sm font-semibold">Betrag in Euro</label><div class="field-group mt-2 grid-cols-[1fr_auto] gap-0"><input id="expense-amount" class="input min-w-0 text-3xl font-bold" inputmode="decimal" placeholder="0,00" bind:value={amount} required /><span class="label label-text preset-tonal px-4 text-2xl" aria-hidden="true">€</span></div></div>
             <div><p class="mb-2 text-sm font-semibold">Art</p><SingleChoice label="Transaktionsart" bind:value={kind} onValueChange={(nextKind) => category = categoryForKindChange(nextKind, category)} class="grid grid-cols-3 gap-2"><SingleChoiceItem value="EXPENSE">Ausgabe</SingleChoiceItem><SingleChoiceItem value="INCOME">Einnahme</SingleChoiceItem><SingleChoiceItem value="TRANSFER">Überweisung</SingleChoiceItem></SingleChoice></div>
             <div><label for="expense-title" class="text-sm font-semibold">Titel</label><div class="mt-2"><EmojiInput id="expense-title" class="text-lg" bind:value={title} maxlength={200} required triggerLabel="Emoji für Titel auswählen" /></div></div>
-            <label class="block"><span class="text-sm font-semibold">{kind === 'INCOME' ? 'Erhalten von' : kind === 'TRANSFER' ? 'Gesendet von' : 'Bezahlt von'}</span><select class="select mt-2 w-full" bind:value={payerUserId} required>{#each overview.users as person (person.id)}<option value={person.id}>{person.name}</option>{/each}</select></label>
+            <div>
+                <label for="expense-payer" class="text-sm font-semibold">{kind === 'INCOME' ? 'Erhalten von' : kind === 'TRANSFER' ? 'Gesendet von' : 'Bezahlt von'}</label>
+                <div class="mt-2 flex items-center gap-3">
+                    {#if payer}<span aria-hidden="true"><ProfileAvatar image={payer.image} name={payer.name} size="h-10 w-10" /></span>{/if}
+                    <select id="expense-payer" class="select min-w-0 w-full" bind:value={payerUserId} required>{#each overview.users as person (person.id)}<option value={person.id}>{person.name}</option>{/each}</select>
+                </div>
+            </div>
             <fieldset class="space-y-3 rounded-2xl border border-surface-300-700/40 px-4 pb-4 pt-1"><legend class="px-1 font-semibold">{kind === 'TRANSFER' ? 'Empfänger' : 'Beteiligte Personen'}</legend>
                 <div><SingleChoice label="Aufteilung" bind:value={splitMode} class="grid grid-cols-2 gap-2"><SingleChoiceItem value="weights">Gleich / nach Anteilen</SingleChoiceItem><SingleChoiceItem value="amounts">Individuelle Beträge</SingleChoiceItem></SingleChoice></div>
                 {#if splitMode === 'amounts'}<p class="text-sm {difference === 0 ? 'text-success-700-300' : 'text-surface-600-400'}">{amountCents === null || amountCents <= 0 ? 'Bitte zuerst einen gültigen Gesamtbetrag eingeben.' : difference === null ? 'Bitte gültige Beträge eingeben.' : difference > 0 ? `Noch zu verteilen: ${formatEuro(difference)}` : difference < 0 ? `Zu viel verteilt: ${formatEuro(-difference)}` : 'Der Gesamtbetrag ist vollständig verteilt.'}</p>{/if}
@@ -197,7 +218,10 @@
                     {#each overview.users as person (person.id)}
                         <div class="relative w-40 max-w-full rounded-xl border p-3 transition-colors {selected[person.id] ? 'border-primary-500 bg-primary-500/10' : 'border-surface-300-700/50 bg-surface-50-950'}">
                             <Checkbox.Root bind:checked={selected[person.id]} aria-label={`${person.name} ${selected[person.id] ? 'ausschließen' : 'einbeziehen'}`} class="absolute inset-0 h-full w-full cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" />
-                            <div class="pointer-events-none relative mb-3 min-w-0 truncate font-semibold {selected[person.id] ? 'text-primary-700-300' : 'text-surface-600-400'}">{person.name}</div>
+                            <div class="pointer-events-none relative mb-3 flex min-w-0 items-center gap-2 font-semibold {selected[person.id] ? 'text-primary-700-300' : 'text-surface-600-400'}">
+                                <span aria-hidden="true" class="shrink-0"><ProfileAvatar image={person.image} name={person.name} size="h-8 w-8 text-sm" /></span>
+                                <span class="min-w-0 truncate">{person.name}</span>
+                            </div>
                             <div class={selected[person.id] ? 'relative' : 'pointer-events-none opacity-50'}>
                                 {#if splitMode === 'weights'}
                                     <label class="block text-xs text-surface-600-400">Anteile <input aria-label={`Anteile für ${person.name}`} class="input mt-1 w-full" type="number" min="1" step="1" bind:value={weights[person.id]} disabled={!selected[person.id]} /></label>
