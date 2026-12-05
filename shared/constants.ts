@@ -11,6 +11,7 @@ export const Modules = {
     CALL_IT: 'callit',
     ANILIST: 'anilist',
     TASKS: 'tasks',
+    WEBHOOKS: 'webhooks',
 } as const;
 
 export const RealtimeChannels = {

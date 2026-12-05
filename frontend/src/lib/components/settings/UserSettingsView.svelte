@@ -15,6 +15,7 @@
     import TrendingUp from "@lucide/svelte/icons/trending-up";
     import Link from "@lucide/svelte/icons/link";
     import ListChecks from "@lucide/svelte/icons/list-checks";
+    import Webhook from "@lucide/svelte/icons/webhook";
     import { api } from "$lib/api";
     import Button from '$lib/components/Button.svelte';
     import EmojiPicker from '$lib/components/EmojiPicker.svelte';
@@ -25,6 +26,7 @@
     import CallItAdminSettings from "$lib/components/callit/CallItAdminSettings.svelte";
     import AniListIntegrationSettings from "./AniListIntegrationSettings.svelte";
     import ScheduledTasksSettings from "./ScheduledTasksSettings.svelte";
+    import WebhookAdminSettings from "./WebhookAdminSettings.svelte";
     import { getCustomEmojis, refreshCustomEmojis } from "$lib/custom-emoji-catalog.svelte";
 
     const user = $derived(page.data.user ?? null);
@@ -37,7 +39,7 @@
         { id: "integrations", label: "Integrationen", icon: Link },
     ];
     type AdminUser = { id: string; name: string; email: string; image: string | null };
-    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks";
+    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks" | "webhooks";
     let activeSection = $state<SettingsSection | AdminSection>("profile");
     let adminUsers = $state<AdminUser[]>([]);
     let adminUsersLoading = $state(false);
@@ -222,6 +224,19 @@
                 <Button
                     variant="unstyled"
                     type="button"
+                    aria-pressed={activeSection === "webhooks"}
+                    class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors
+                        {activeSection === "webhooks"
+                            ? 'bg-primary-500 text-primary-contrast-500'
+                            : 'hover:bg-surface-100 hover:text-surface-contrast-100'}"
+                    onclick={() => selectSection("webhooks")}
+                >
+                    <Webhook class="h-4 w-4" />
+                    Webhooks
+                </Button>
+                <Button
+                    variant="unstyled"
+                    type="button"
                     aria-pressed={activeSection === "users"}
                     class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors
                         {activeSection === "users"
@@ -391,6 +406,8 @@
             <CallItAdminSettings />
         {:else if activeSection === "scheduled-tasks"}
             <ScheduledTasksSettings />
+        {:else if activeSection === "webhooks"}
+            <WebhookAdminSettings />
         {:else if activeSection === "custom-emojis"}
             <section aria-labelledby="admin-custom-emojis-heading" class="flex flex-col gap-4">
                 <div>

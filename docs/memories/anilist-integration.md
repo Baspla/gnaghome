@@ -1,6 +1,6 @@
 # AniList integration: research and progress
 
-**Status:** Implementation and focused review complete. Product decisions below are confirmed. Schema, APIs, sync, settings, feed, profile stats, and realtime are in place. Focused backend integration/feed tests, backend typecheck, and frontend Svelte check passed; the full backend suite and frontend production build were intentionally not run.
+**Status:** Implementation is complete. Product decisions below are confirmed. Schema, APIs, sync, settings, feed, profile stats, realtime, and the aggregated AniList Discord webhook are in place. The webhook lists newly persisted activity once per sync cycle and preserves AniList's status text without translation. Backend tests/typecheck and frontend check/build passed.
 
 ## Goal
 
@@ -145,7 +145,8 @@ The API response and UI should expose/render these five selected provider fields
 - [x] Implement feed merge/pagination and German rendering/filter category for supported AniList activity.
 - [x] Add typed realtime invalidation/refetch and reconnect recovery.
 - [x] Run focused AniList and activity-feed backend tests (24 passed), backend typecheck, and frontend Svelte check (0 errors/warnings).
-- [ ] Full backend test suite and frontend production build were not run; they are not required to close this focused pass.
+- [x] Implement an app-owned aggregated Discord webhook for each sync cycle with newly inserted activities; preserve AniList status text as provided by AniList.
+- [x] Run the full backend suite (266 passed), backend typecheck, frontend Svelte check (0 errors/warnings), and frontend production build.
 
 ## Implementation notes
 

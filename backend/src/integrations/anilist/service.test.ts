@@ -22,6 +22,7 @@ function provider(overrides: Partial<AniListProvider> = {}): AniListProvider {
 describe('AniListService', () => {
     let database: Awaited<ReturnType<typeof createDatabase>>;
     let broadcasts: ReturnType<typeof mock>;
+    let webhookTrigger: ReturnType<typeof mock>;
     let service: AniListService;
 
     beforeEach(async () => {
@@ -30,7 +31,10 @@ describe('AniListService', () => {
             id: 'user-1', name: 'Gnaghome User', email: 'user@example.test', createdAt: linkedAt, updatedAt: linkedAt,
         });
         broadcasts = mock(async () => ok(null));
-        service = new AniListService(database.db, provider(), broadcasts as unknown as BroadcastPublisher, () => new Date(linkedAt));
+        webhookTrigger = mock(async () => ok({ triggered: false }));
+        service = new AniListService(database.db, provider(), broadcasts as unknown as BroadcastPublisher, () => new Date(linkedAt), {
+            trigger: webhookTrigger,
+        } as never);
     });
 
     afterEach(() => database.close());
@@ -114,15 +118,19 @@ describe('AniListService', () => {
             hasNextPage: page === 1,
         }));
         const getStatistics = mock(async () => [{ mediaType: 'ANIME' as const, status: 'COMPLETED', count: 4, meanScore: 8, minutesWatched: 50, chaptersRead: null }]);
-        service = new AniListService(database.db, provider({ getActivityPage, getStatistics }), broadcasts as unknown as BroadcastPublisher, () => new Date(linkedAt));
+        await database.db.insert(user).values({ id: 'user-2', name: 'Second User', email: 'second@example.test', createdAt: linkedAt, updatedAt: linkedAt });
+        service = new AniListService(database.db, provider({ getActivityPage, getStatistics }), broadcasts as unknown as BroadcastPublisher, () => new Date(linkedAt), {
+            trigger: webhookTrigger,
+        } as never);
         await service.linkAccount('user-1', 'Alice');
+        await service.linkAccount('user-2', 'Other');
         broadcasts.mockClear();
 
-        expect(await service.syncLinkedAccounts()).toMatchObject({ ok: true, value: { accountsSynced: 1, activitiesAdded: 2 } });
-        expect(getActivityPage.mock.calls.map(([, , page]) => page)).toEqual([1, 2]);
-        const [account] = await database.db.select().from(anilistAccount);
+        expect(await service.syncLinkedAccounts()).toMatchObject({ ok: true, value: { accountsSynced: 2, activitiesAdded: 4 } });
+        expect(getActivityPage.mock.calls.map(([, , page]) => page)).toEqual([1, 2, 1, 2]);
+        const [account] = await database.db.select().from(anilistAccount).where(eq(anilistAccount.userId, 'user-1'));
         expect(account?.activityWatermarkAt).toBe(Math.floor(linkedAt.getTime() / 1_000) + 20);
-        expect(await database.db.select().from(anilistActivity)).toHaveLength(2);
+        expect(await database.db.select().from(anilistActivity)).toHaveLength(4);
         expect(await database.db.select().from(anilistActivity)).toEqual(expect.arrayContaining([
             expect.objectContaining({ mediaSiteUrl: 'https://anilist.co/anime/11' }),
             expect.objectContaining({ mediaSiteUrl: 'https://anilist.co/anime/12' }),
@@ -135,7 +143,16 @@ describe('AniListService', () => {
                 mediaUrl: 'https://anilist.co/anime/12',
             });
         }
-        expect(await database.db.select().from(anilistUserStatusStatistic)).toMatchObject([{ count: 4, status: 'COMPLETED' }]);
+        expect(await database.db.select().from(anilistUserStatusStatistic)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ userId: 'user-1', count: 4, status: 'COMPLETED' }),
+            expect.objectContaining({ userId: 'user-2', count: 4, status: 'COMPLETED' }),
+        ]));
+        expect(webhookTrigger).toHaveBeenCalledTimes(1);
+        expect(webhookTrigger.mock.calls[0]?.[0]).toBe('anilist.activity-update');
+        expect(webhookTrigger.mock.calls[0]?.[1]).toMatchObject({ embeds: [{ title: 'Neue AniList-Aktivitäten' }] });
+        expect(JSON.stringify(webhookTrigger.mock.calls[0]?.[1])).toContain('English');
+        expect(JSON.stringify(webhookTrigger.mock.calls[0]?.[1])).toContain('completed');
+        expect(JSON.stringify(webhookTrigger.mock.calls[0]?.[1])).toContain('Second User');
         const events = broadcasts.mock.calls.map(([channels, event]) => ({ channels, event }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'activity-feed.changed', entityId: 'activity-feed' }) }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'anilist.user-stats.changed', entityId: 'user-1' }) }));
@@ -159,7 +176,9 @@ describe('AniListService', () => {
             if (page === 2) throw new Error('provider timeout');
             return { activities: [], hasNextPage: true };
         });
-        service = new AniListService(database.db, provider({ getActivityPage }), broadcasts as unknown as BroadcastPublisher, () => new Date(linkedAt));
+        service = new AniListService(database.db, provider({ getActivityPage }), broadcasts as unknown as BroadcastPublisher, () => new Date(linkedAt), {
+            trigger: webhookTrigger,
+        } as never);
         await service.linkAccount('user-1', 'Alice');
         const [before] = await database.db.select().from(anilistAccount);
 

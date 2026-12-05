@@ -70,6 +70,10 @@ function makeTestApp() {
             getScheduledTaskState: async () => ok({ schedules: [] }),
             triggerScheduleNow: async () => ok({} as never),
         },
+        webhooksService: {
+            getConfigurations: async () => ok([]),
+            updateConfiguration: async () => ok({} as never),
+        },
         filesService: {
             uploadFile: async () => ok({} as never),
             getFile: async () => ok({} as never),

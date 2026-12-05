@@ -62,6 +62,7 @@ describe('PlatformEventSchema', () => {
             'expenses.changed',
             'anilist.settings.changed',
             'anilist.user-stats.changed',
+            'webhooks.changed',
         ] as const;
         const actions = ['CREATED', 'UPDATED', 'DELETED'] as const;
 

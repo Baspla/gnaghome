@@ -26,7 +26,7 @@ const services = createServices(database.db, broadcast, env.FILES_DIRECTORY, {
     publicKey: env.VAPID_PUBLIC_KEY,
     privateKey: env.VAPID_PRIVATE_KEY,
     subject: env.VAPID_SUBJECT,
-});
+}, env.HOSTNAME);
 const {
     users: userService,
     activityFeed: activityFeedService,
@@ -42,10 +42,11 @@ const {
     notifications: notificationsService,
     reactions: reactionsService,
     anilist: aniListService,
+    webhooks: webhooksService,
 } = services;
 const registeredTopics = await notificationsService.registerTopics(NOTIFICATION_TOPICS);
 if (!registeredTopics.ok) logger.error('notification topics failed to register', { error: registeredTopics.error.message });
-registerDailyCrewNowReminder(tasksService, database.db, notificationsService);
+registerDailyCrewNowReminder(tasksService, database.db, notificationsService, () => crewNowService.triggerDailyReminderWebhook());
 await setupDailyCrewNowReminder(tasksService);
 registerCallItTasks(tasksService, callItService);
 await setupCallItSync(tasksService, callItService);
@@ -102,6 +103,7 @@ const app = createApp({
     notificationsService,
     anilistService: aniListService,
     tasksService: tasksService,
+    webhooksService,
     vapidPublicKey: env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
     filesService,
     customEmojiService,

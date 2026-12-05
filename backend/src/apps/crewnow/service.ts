@@ -21,8 +21,11 @@ import type { CrewNowPostChangedEvent, CrewNowTimelineChangedEvent, CrewNowUserS
 import { RealtimeChannels } from '$shared/constants';
 import type { NotificationsService } from '../../platform/notifications/service';
 import type { ReactionsService } from '../../platform/reactions/service';
+import type { WebhooksService } from '../../platform/webhooks/service';
+import { createLogger } from '../../lib/logger';
 
 export type CrewNowUserSummary = { id: string; name: string; image: string | null };
+const logger = createLogger('crewnow');
 
 export type CrewNowPostSummary = {
     id: string;
@@ -89,7 +92,44 @@ export class CrewNowService {
         },
         private readonly broadcast: BroadcastPublisher = async () => ({ ok: true, value: null }),
         private readonly reactions?: Pick<ReactionsService, 'getCounts' | 'getRandomReactionEmojis' | 'deleteTargetReactions'>,
+        private readonly webhooks?: Pick<WebhooksService, 'trigger'>,
+        private readonly publicHostname = 'http://localhost:5173',
     ) {}
+
+    /** CrewNow owns the message copy; the shared webhook platform only transports it. */
+    async triggerDailyReminderWebhook(): Promise<void> {
+        if (!this.webhooks) return;
+        let createUrl: string;
+        try {
+            const baseUrl = new URL(this.publicHostname);
+            const localHost = baseUrl.hostname === 'localhost' || baseUrl.hostname === '127.0.0.1' || baseUrl.hostname === '[::1]';
+            if ((baseUrl.protocol !== 'https:' && !(baseUrl.protocol === 'http:' && localHost))
+                || baseUrl.username || baseUrl.password) {
+                logger.warn('daily reminder webhook skipped due to an invalid public hostname');
+                return;
+            }
+            baseUrl.pathname = `${baseUrl.pathname.replace(/\/+$/, '')}/crewnow/create`;
+            baseUrl.search = '';
+            baseUrl.hash = '';
+            createUrl = baseUrl.toString();
+        } catch {
+            logger.warn('daily reminder webhook skipped due to an invalid public hostname');
+            return;
+        }
+        const result = await this.webhooks.trigger('crewnow.daily-reminder', {
+            content: 'Zeit für einen CrewNow?\nTeile deinen Moment mit der Gruppe.',
+            components: [{
+                type: 1,
+                components: [{
+                    type: 2,
+                    style: 5,
+                    label: 'Zu CrewNow',
+                    url: createUrl,
+                }],
+            }],
+        });
+        if (!result.ok) logger.warn('daily reminder webhook delivery failed', { error: result.error.message });
+    }
 
     private async getTaggedUsers(postId: string): Promise<CrewNowUserSummary[]> {
         const rows = await this.db.select({

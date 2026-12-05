@@ -39,9 +39,10 @@ Each item below notes its likely enabling dependencies and possible later connec
 
 ### Outbound publishing connector
 
-- [ ] **Newsletter** — Produce a weekly or monthly newsletter and publish it to a configured webhook. Define which activity/data it summarizes, who configures it, and how scheduled generation and delivery failures are handled. **Depends on:** a configured webhook and an agreed content source; External user activity is needed if it summarizes provider activity, and Tasks support scheduled generation/delivery. **Optional later:** Activity feed or app-specific data if chosen as newsletter content; the sources are not yet decided.
+- [x] **Discord Webhooks (initial app notifications)** — The shared `backend/src/platform/webhooks` system stores app-registered Discord webhook URLs and last-triggered timestamps, with admin configuration under Settings → Administration → Webhooks. CrewNow sends its daily reminder; AniList sends one aggregated embed per activity-sync cycle for newly persisted activities. App modules own message content, and unconfigured webhooks result in no request. URLs are hidden from API responses and logs.
+- [ ] **Newsletter** — Produce a weekly or monthly newsletter and publish it to a configured webhook. Define which activity/data it summarizes, who configures it, how scheduled generation and delivery failures are handled, and whether the existing webhook transport is sufficient. **Depends on:** an agreed content source and schedule; External user activity is needed only if provider activity is selected as the source, and Tasks support scheduled generation/delivery.
 
-The split above describes the current use cases, not a settled code architecture. Decide whether inbound account-linked data collection and outbound publishing need distinct integration contracts or lifecycle conventions. Provider-specific behavior belongs to integrations; integrations should use explicit platform/app contracts rather than writing directly to another module's tables.
+Provider-specific behavior belongs to integrations; integrations should use explicit platform/app contracts rather than direct writes into another module's tables. The initial webhook use-cases establish the shared outbound transport but do not settle newsletter content or cadence.
 
 ## Possible future additions
 

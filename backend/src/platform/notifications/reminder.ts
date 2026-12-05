@@ -108,6 +108,7 @@ export async function runDailyCrewNowReminder(
     notifications: Pick<NotificationsService, 'notifyUsers'>,
     day: string,
     now: Date = new Date(),
+    afterReminder?: () => Promise<void>,
 ): Promise<Result<{ day: string; sent: boolean }, InternalError>> {
     try {
         const range = getBerlinDayRangeForDay(day);
@@ -145,6 +146,7 @@ export async function runDailyCrewNowReminder(
             body: 'Teile deinen Moment mit der Gruppe.',
             url: '/crewnow/create',
         });
+        await afterReminder?.();
         return ok({ day: range.day, sent: true });
     } catch {
         return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Daily CrewNow reminder failed' });
@@ -180,12 +182,17 @@ async function prepareReminderForToday(
     if (!queued.ok) throw new Error(queued.error.message);
 }
 
-export function registerDailyCrewNowReminder(tasks: TasksService, db: AppDatabase, notifications: NotificationsService): void {
+export function registerDailyCrewNowReminder(
+    tasks: TasksService,
+    db: AppDatabase,
+    notifications: NotificationsService,
+    afterReminder?: () => Promise<void>,
+): void {
     tasks.registerWorker('notifications.crewnow-reminder.prepare', async () => {
         await prepareReminderForToday(db, tasks, new Date());
     });
     tasks.registerWorker('notifications.crewnow-reminder.deliver', async ({ day }) => {
-        const result = await runDailyCrewNowReminder(db, notifications, day, new Date());
+        const result = await runDailyCrewNowReminder(db, notifications, day, new Date(), afterReminder);
         if (!result.ok) throw new Error(result.error.message);
     });
 }

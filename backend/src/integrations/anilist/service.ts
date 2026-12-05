@@ -9,6 +9,7 @@ import type { ActivityFeedChangedEvent, AniListSettingsChangedEvent, AniListUser
 import { user } from '../../platform/users/schema';
 import { AniListClient, type AniListActivity, type AniListStatistic, type AniListUser } from './client';
 import { anilistAccount, anilistActivity, anilistUserStatusStatistic, type AniListActivityRecord } from './schema';
+import type { WebhooksService, DiscordWebhookPayload } from '../../platform/webhooks/service';
 
 const logger = createLogger('anilist');
 export const ANILIST_CACHE_RETENTION_DAYS = 90;
@@ -112,6 +113,7 @@ export class AniListService {
         private readonly provider: AniListProvider = new AniListClient(),
         private readonly broadcast: BroadcastPublisher = async () => ok(null),
         private readonly clock: () => Date = () => new Date(),
+        private readonly webhooks?: Pick<WebhooksService, 'trigger'>,
     ) {}
 
     async getAccountSettings(userId: string): Promise<Result<AniListAccountSettings, InternalError>> {
@@ -315,6 +317,7 @@ export class AniListService {
         let accountsSynced = 0;
         let activitiesAdded = 0;
         let failedAccounts = 0;
+        const addedActivities: AniListFeedItem[] = [];
         try {
             const cleanup = await this.cleanupExpiredCache(this.clock());
             if (!cleanup.ok) return err(cleanup.error);
@@ -324,7 +327,13 @@ export class AniListService {
             for (const account of accounts) {
                 if (account.anilistUserId === null || !account.username || !account.activityStartAt) continue;
                 try {
-                    const result = await this.syncAccount(account.userId, account.anilistUserId, account.activityStartAt, account.activityWatermarkAt);
+                    const result = await this.syncAccount(
+                        account.userId,
+                        account.anilistUserId,
+                        account.activityStartAt,
+                        account.activityWatermarkAt,
+                        (activities) => addedActivities.push(...activities),
+                    );
                     accountsSynced++;
                     activitiesAdded += result.activitiesAdded;
                 } catch (error) {
@@ -337,8 +346,10 @@ export class AniListService {
                 }
             }
             if (failedAccounts > 0) {
+                await this.sendActivityWebhook(addedActivities);
                 return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Mindestens ein AniList-Konto konnte nicht synchronisiert werden.' });
             }
+            await this.sendActivityWebhook(addedActivities);
             return ok({ accountsSynced, activitiesAdded });
         } catch (error) {
             logger.error('AniList sync failed', { error: String(error) });
@@ -370,6 +381,7 @@ export class AniListService {
         anilistUserId: number,
         activityStartAt: Date,
         watermark: number | null,
+        onActivitiesInserted: (activities: AniListFeedItem[]) => void,
     ): Promise<{ activitiesAdded: number }> {
         const now = this.clock();
         const currentUser = await this.provider.getUserById(anilistUserId);
@@ -426,6 +438,19 @@ export class AniListService {
             throw new AniListPersistenceError('Failed to persist AniList activities', { cause: error });
         }
 
+        const insertedIds = new Set(newActivityIds);
+        const activityById = new Map(rows.filter((row) => insertedIds.has(row.id)).map((row) => [row.id, row]));
+        const [owner] = await this.db.select({ userId: user.id, name: user.name, image: user.image })
+            .from(user).where(eq(user.id, userId)).limit(1);
+        if (owner && newActivityIds.length > 0) {
+            const newActivities = newActivityIds.flatMap((id) => {
+                const row = activityById.get(id);
+                return row ? [this.toFeedItem(row as AniListActivityRecord, owner)] : [];
+            });
+            onActivitiesInserted(newActivities);
+            await this.publishFeedChanged();
+        }
+
         let statsChanged = false;
         try {
             const statistics = await this.provider.getStatistics(anilistUserId);
@@ -436,9 +461,42 @@ export class AniListService {
             if (error instanceof AniListPersistenceError) throw error;
         }
 
-        if (newActivityIds.length > 0) await this.publishFeedChanged();
         if (statsChanged) await this.publishStatsChanged(userId);
         return { activitiesAdded: newActivityIds.length };
+    }
+
+    private async sendActivityWebhook(activities: AniListFeedItem[]): Promise<void> {
+        if (!this.webhooks || activities.length === 0) return;
+        const lines = activities.map((activity) => {
+            const title = (activity.data.titleEnglish ?? activity.data.titleRomaji ?? 'Unbekannt').replace(/[\r\n]/g, ' ').slice(0, 30);
+            const status = activity.data.status?.replace(/[\r\n]/g, ' ').slice(0, 18) ?? null;
+            const action = [status, activity.data.progress].filter(Boolean).join(' ').replace(/[\r\n]/g, ' ').slice(0, 18);
+            const actor = activity.actor.name.replace(/[\r\n]/g, ' ').slice(0, 16);
+            return `• ${actor} ${action || 'Aktivität'} – ${title}`.slice(0, 72);
+        });
+        const maxDescriptionLength = 4_000;
+        let description = '';
+        let includedCount = 0;
+        for (const line of lines) {
+            const next = description ? `${description}\n${line}` : line;
+            if (next.length > maxDescriptionLength) break;
+            description = next;
+            includedCount++;
+        }
+        if (includedCount < activities.length) {
+            const omittedLine = `… und ${activities.length - includedCount} weitere Aktivitäten`;
+            description = `${description}${description ? '\n' : ''}${omittedLine}`.slice(0, maxDescriptionLength);
+        }
+        const payload: DiscordWebhookPayload = {
+            embeds: [{
+                title: `Neue AniList-Aktivitäten`,
+                description,
+                color: 0x02a9ff,
+            }],
+            allowed_mentions: { parse: [] },
+        };
+        const result = await this.webhooks.trigger('anilist.activity-update', payload);
+        if (!result.ok) logger.warn('AniList activity webhook failed', { error: result.error.message });
     }
 
     private async replaceStatistics(userId: string, anilistUserId: number, statistics: AniListStatistic[], fetchedAt: Date): Promise<void> {

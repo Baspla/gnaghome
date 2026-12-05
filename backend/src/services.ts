@@ -16,19 +16,30 @@ import { CallItPreferencesService } from './apps/callit/preferences';
 import { YahooFinanceMarketData } from './integrations/yahoo-finance/client';
 import { ExpenseService, EXPENSE_REACTION_TARGET, expenseTransactionExists } from './apps/expenses/service';
 import { AniListService } from './integrations/anilist/service';
+import { WebhooksService } from './platform/webhooks/service';
+import { CREWNOW_WEBHOOK_DEFINITIONS } from './apps/crewnow/webhooks';
+import { ANILIST_WEBHOOK_DEFINITIONS } from './integrations/anilist/webhooks';
 
 export function createServices(
     db: AppDatabase,
     broadcast: BroadcastPublisher,
     filesDirectory = 'data/files',
     vapid: VapidConfig = {},
+    publicHostname = 'http://localhost:5173',
 ) {
     const users = new UserService(db, broadcast);
     const activityFeed = new ActivityFeedService(db, broadcast);
     const notifications = new NotificationsService(db, createWebPushSender(vapid), undefined, broadcast);
     const discussions = new DiscussionsService(db, broadcast, notifications);
     const tasks = new TasksService(db);
-    const anilist = new AniListService(db, undefined, broadcast);
+    const webhooks = new WebhooksService(
+        db,
+        [...CREWNOW_WEBHOOK_DEFINITIONS, ...ANILIST_WEBHOOK_DEFINITIONS],
+        undefined,
+        undefined,
+        broadcast,
+    );
+    const anilist = new AniListService(db, undefined, broadcast, undefined, webhooks);
     const files = new FilesService(db, new LocalFileStorage(filesDirectory));
     const customEmoji = new CustomEmojiService(db, files, broadcast);
     let crewnow!: CrewNowService;
@@ -53,7 +64,7 @@ export function createServices(
         },
         (target, tx) => target.targetType !== EXPENSE_REACTION_TARGET || expenseTransactionExists(tx, target.targetId),
     );
-    crewnow = new CrewNowService(db, files, activityFeed, discussions, notifications, broadcast, reactions);
+    crewnow = new CrewNowService(db, files, activityFeed, discussions, notifications, broadcast, reactions, webhooks, publicHostname);
     const crewnowPreferences = new CrewNowPreferencesService(db, broadcast);
     const callit = new CallItService(db, new YahooFinanceMarketData(), discussions, activityFeed, notifications, broadcast, reactions);
     const callitPreferences = new CallItPreferencesService(db, broadcast);
@@ -72,5 +83,5 @@ export function createServices(
         }
     });
 
-    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, tasks, notifications };
+    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, tasks, notifications, webhooks };
 }

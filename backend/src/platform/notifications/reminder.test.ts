@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { createDatabase } from '../../db/connection';
 import { user } from '../users/schema';
 import { notificationPreference, dailyReminderSchedule, notificationTopic } from './schema';
@@ -92,12 +92,24 @@ describe('CrewNow reminder time helpers', () => {
             const calls: Array<{ topicId: string; userIds: readonly string[] }> = [];
             const notifications = { notifyUsers: async (topicId: string, userIds: readonly string[]) => { calls.push({ topicId, userIds }); } };
 
-            expect(await runDailyCrewNowReminder(database.db, notifications, start.day, new Date('2026-01-15T10:00:00.000Z')))
+            const webhookTrigger = mock(async (_webhookId: string, _payload: { content: string }) => {});
+            const afterReminder = async () => {
+                await webhookTrigger('crewnow.daily-reminder', {
+                    content: 'Zeit für einen CrewNow?\nTeile deinen Moment mit der Gruppe.',
+                });
+            };
+            expect(await runDailyCrewNowReminder(database.db, notifications, start.day, new Date('2026-01-15T10:00:00.000Z'), afterReminder))
                 .toMatchObject({ ok: true, value: { sent: true } });
             expect(calls).toEqual([{ topicId: 'crewnow.daily-reminder', userIds: ['user-2'] }]);
-            expect(await runDailyCrewNowReminder(database.db, notifications, start.day, new Date('2026-01-15T10:01:00.000Z')))
+            expect(webhookTrigger).toHaveBeenCalledTimes(1);
+            expect(webhookTrigger.mock.calls[0]?.[0]).toBe('crewnow.daily-reminder');
+            expect(webhookTrigger.mock.calls[0]?.[1]).toEqual({
+                content: 'Zeit für einen CrewNow?\nTeile deinen Moment mit der Gruppe.',
+            });
+            expect(await runDailyCrewNowReminder(database.db, notifications, start.day, new Date('2026-01-15T10:01:00.000Z'), afterReminder))
                 .toMatchObject({ ok: true, value: { sent: false } });
             expect(calls).toHaveLength(1);
+            expect(webhookTrigger).toHaveBeenCalledTimes(1);
         } finally {
             database.close();
         }

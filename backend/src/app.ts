@@ -16,6 +16,7 @@ import { createReactionsModule } from './platform/reactions/module';
 import { createExpenseModule } from './apps/expenses/module';
 import { createAniListModule } from './integrations/anilist/module';
 import { createTasksModule } from './platform/tasks/module';
+import { createWebhooksModule } from './platform/webhooks/module';
 
 const logger = createLogger('app');
 
@@ -51,6 +52,7 @@ type NotificationsServiceDependency = Pick<import('./platform/notifications/serv
 type ReactionsServiceDependency = Pick<import('./platform/reactions/service').ReactionsService, 'getReactions' | 'toggleReaction' | 'getCounts'>;
 type AniListServiceDependency = Pick<import('./integrations/anilist/service').AniListService, 'getAccountSettings' | 'linkAccount' | 'unlinkAccount' | 'getProfileStatistics' | 'listFeedActivities'>;
 type TasksServiceDependency = Pick<import('./platform/tasks/service').TasksService, 'getScheduledTaskState' | 'triggerScheduleNow'>;
+type WebhooksServiceDependency = Pick<import('./platform/webhooks/service').WebhooksService, 'getConfigurations' | 'updateConfiguration'>;
 
 export type AppDependencies = {
     getSession: SessionResolver;
@@ -74,6 +76,7 @@ export type AppDependencies = {
     notificationsService: NotificationsServiceDependency;
     anilistService: AniListServiceDependency;
     tasksService: TasksServiceDependency;
+    webhooksService: WebhooksServiceDependency;
     vapidPublicKey?: string;
     realtimeModule: typeof createRealtimeModule;
     generateRealtimeToken: (user: import('better-auth').User) => Promise<import('./lib/result').Result<string, import('./lib/result').InternalError>>;
@@ -134,6 +137,7 @@ export function createApp(dependencies: AppDependencies) {
                         .use(createExpenseModule(authMiddleware, dependencies.expenseService))
                         .use(createAniListModule(authMiddleware, dependencies.anilistService))
                         .use(createTasksModule(authMiddleware, dependencies.tasksService))
+                        .use(createWebhooksModule(authMiddleware, dependencies.webhooksService))
                         .use(dependencies.realtimeModule(authMiddleware, dependencies.generateRealtimeToken))
                 )
         );

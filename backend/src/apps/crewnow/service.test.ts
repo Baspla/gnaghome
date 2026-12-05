@@ -29,6 +29,7 @@ describe('CrewNowService', () => {
     let discussions: DiscussionsService;
     let reactions: ReactionsService;
     let broadcast: ReturnType<typeof mock>;
+    let webhookTrigger: ReturnType<typeof mock>;
 
     async function uploadImage(userId = 'user-1') {
         const result = await files.uploadFile(userId, PNG_BYTES);
@@ -46,6 +47,7 @@ describe('CrewNowService', () => {
         discussions = new DiscussionsService(database.db, async () => ok(null));
         reactions = new ReactionsService(database.db);
         broadcast = mock(async () => ok(null));
+        webhookTrigger = mock(async (_webhookId: string, _payload: { content: string }) => ok({ triggered: false }));
         notifyAll = mock(async () => {});
         notifyUsers = mock(async () => {});
         service = new CrewNowService(database.db, files, activityFeed, discussions, { notifyAll, notifyUsers }, broadcast, reactions);
@@ -61,6 +63,35 @@ describe('CrewNowService', () => {
     afterEach(async () => {
         database.close();
         await rm(directory, { recursive: true, force: true });
+    });
+
+    it('lets CrewNow compose and invoke the daily reminder webhook through the shared transport', async () => {
+        service = new CrewNowService(
+            database.db,
+            files,
+            { recordActivity, invalidateFeed } as unknown as ActivityFeedService,
+            discussions,
+            { notifyAll, notifyUsers } as never,
+            broadcast as never,
+            reactions,
+            { trigger: webhookTrigger } as never,
+            'https://gnaghome.example.com',
+        );
+
+        await service.triggerDailyReminderWebhook();
+
+        expect(webhookTrigger).toHaveBeenCalledWith('crewnow.daily-reminder', {
+            content: 'Zeit für einen CrewNow?\nTeile deinen Moment mit der Gruppe.',
+            components: [{
+                type: 1,
+                components: [{
+                    type: 2,
+                    style: 5,
+                    label: 'Zu CrewNow',
+                    url: 'https://gnaghome.example.com/crewnow/create',
+                }],
+            }],
+        });
     });
 
     it('creates a post with two images, optional caption, and validated tagged users', async () => {

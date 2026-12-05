@@ -123,6 +123,12 @@ export const AniListUserStatsChangedEventSchema = t.Object({
 });
 export type AniListUserStatsChangedEvent = typeof AniListUserStatsChangedEventSchema.static;
 
+export const WebhooksChangedEventSchema = t.Object({
+    ...EventBaseSchema,
+    type: t.Literal('webhooks.changed'),
+});
+export type WebhooksChangedEvent = typeof WebhooksChangedEventSchema.static;
+
 /** Discriminated union of thin, actionable platform events sent through Centrifugo. */
 export const PlatformEventSchema = t.Union([
     ActivityFeedChangedEventSchema,
@@ -143,6 +149,7 @@ export const PlatformEventSchema = t.Union([
     ExpensesChangedEventSchema,
     AniListSettingsChangedEventSchema,
     AniListUserStatsChangedEventSchema,
+    WebhooksChangedEventSchema,
 ]);
 
 export type PlatformEvent = typeof PlatformEventSchema.static;
@@ -166,4 +173,5 @@ export const PLATFORM_EVENT_TYPES = [
     'expenses.changed',
     'anilist.settings.changed',
     'anilist.user-stats.changed',
+    'webhooks.changed',
 ] as const satisfies readonly PlatformEvent['type'][];
