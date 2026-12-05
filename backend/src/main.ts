@@ -14,6 +14,7 @@ import { warnIfUsingInMemoryDatabase } from './db/persistence-warning';
 import { NOTIFICATION_TOPICS } from './platform/notifications/catalog';
 import { registerDailyCrewNowReminder, setupDailyCrewNowReminder } from './platform/notifications/reminder';
 import { registerCallItTasks, scheduleCallItSync, setupCallItSync } from './apps/callit/tasks';
+import { registerAniListTasks, setupAniListTasks } from './integrations/anilist/tasks';
 
 const logger = createLogger('app');
 warnIfUsingInMemoryDatabase(env.DATABASE_URL, process.env.NODE_ENV);
@@ -40,6 +41,7 @@ const {
     tasks: tasksService,
     notifications: notificationsService,
     reactions: reactionsService,
+    anilist: aniListService,
 } = services;
 const registeredTopics = await notificationsService.registerTopics(NOTIFICATION_TOPICS);
 if (!registeredTopics.ok) logger.error('notification topics failed to register', { error: registeredTopics.error.message });
@@ -47,6 +49,8 @@ registerDailyCrewNowReminder(tasksService, database.db, notificationsService);
 await setupDailyCrewNowReminder(tasksService);
 registerCallItTasks(tasksService, callItService);
 await setupCallItSync(tasksService, callItService);
+registerAniListTasks(tasksService, aniListService);
+await setupAniListTasks(tasksService);
 const initialFileCleanup = filesService.cleanupExpiredUploads();
 void initialFileCleanup.then((result) => {
     if (result.ok) {
@@ -96,6 +100,7 @@ const app = createApp({
         return false;
     },
     notificationsService,
+    anilistService: aniListService,
     vapidPublicKey: env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
     filesService,
     customEmojiService,

@@ -8,6 +8,7 @@
     import CallItStatsCard from '$lib/components/callit/CallItStatsCard.svelte';
     import CrewNowStatsCard from '$lib/components/crewnow/CrewNowStatsCard.svelte';
     import ExpenseStatsCard from '$lib/components/expenses/ExpenseStatsCard.svelte';
+    import AniListStatsCard from '$lib/components/anilist/AniListStatsCard.svelte';
 
     let { data }: PageProps = $props();
     let refreshedProfile = $state<{ id: string; bio: string | null; accentColor: string } | null>(null);
@@ -80,6 +81,7 @@
             <CallItStatsCard userId={profile.id} />
             {#key profile.id}
                 <ExpenseStatsCard userId={profile.id} />
+            <AniListStatsCard userId={profile.id} />
             {/key}
         </div>
     </section>

@@ -9,6 +9,7 @@ export const Modules = {
     CUSTOM_EMOJI: 'custom-emoji',
     NOTIFICATIONS: 'notifications',
     CALL_IT: 'callit',
+    ANILIST: 'anilist',
 } as const;
 
 export const RealtimeChannels = {

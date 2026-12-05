@@ -111,6 +111,18 @@ export const ExpensesChangedEventSchema = t.Object({
 });
 export type ExpensesChangedEvent = typeof ExpensesChangedEventSchema.static;
 
+export const AniListSettingsChangedEventSchema = t.Object({
+    ...EventBaseSchema,
+    type: t.Literal('anilist.settings.changed'),
+});
+export type AniListSettingsChangedEvent = typeof AniListSettingsChangedEventSchema.static;
+
+export const AniListUserStatsChangedEventSchema = t.Object({
+    ...EventBaseSchema,
+    type: t.Literal('anilist.user-stats.changed'),
+});
+export type AniListUserStatsChangedEvent = typeof AniListUserStatsChangedEventSchema.static;
+
 /** Discriminated union of thin, actionable platform events sent through Centrifugo. */
 export const PlatformEventSchema = t.Union([
     ActivityFeedChangedEventSchema,
@@ -129,6 +141,8 @@ export const PlatformEventSchema = t.Union([
     CallItSettingsChangedEventSchema,
     CallItPreferencesChangedEventSchema,
     ExpensesChangedEventSchema,
+    AniListSettingsChangedEventSchema,
+    AniListUserStatsChangedEventSchema,
 ]);
 
 export type PlatformEvent = typeof PlatformEventSchema.static;
@@ -150,4 +164,6 @@ export const PLATFORM_EVENT_TYPES = [
     'callit.settings.changed',
     'callit.preferences.changed',
     'expenses.changed',
+    'anilist.settings.changed',
+    'anilist.user-stats.changed',
 ] as const satisfies readonly PlatformEvent['type'][];

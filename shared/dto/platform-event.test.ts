@@ -60,6 +60,8 @@ describe('PlatformEventSchema', () => {
             'callit.settings.changed',
             'callit.preferences.changed',
             'expenses.changed',
+            'anilist.settings.changed',
+            'anilist.user-stats.changed',
         ] as const;
         const actions = ['CREATED', 'UPDATED', 'DELETED'] as const;
 

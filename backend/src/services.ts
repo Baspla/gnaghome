@@ -15,6 +15,7 @@ import { CallItService } from './apps/callit/service';
 import { CallItPreferencesService } from './apps/callit/preferences';
 import { YahooFinanceMarketData } from './integrations/yahoo-finance/client';
 import { ExpenseService, EXPENSE_REACTION_TARGET, expenseTransactionExists } from './apps/expenses/service';
+import { AniListService } from './integrations/anilist/service';
 
 export function createServices(
     db: AppDatabase,
@@ -27,6 +28,7 @@ export function createServices(
     const notifications = new NotificationsService(db, createWebPushSender(vapid), undefined, broadcast);
     const discussions = new DiscussionsService(db, broadcast, notifications);
     const tasks = new TasksService(db);
+    const anilist = new AniListService(db, undefined, broadcast);
     const files = new FilesService(db, new LocalFileStorage(filesDirectory));
     const customEmoji = new CustomEmojiService(db, files, broadcast);
     let crewnow!: CrewNowService;
@@ -70,5 +72,5 @@ export function createServices(
         }
     });
 
-    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, tasks, notifications };
+    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, tasks, notifications };
 }

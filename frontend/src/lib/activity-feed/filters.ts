@@ -14,6 +14,7 @@ export const ACTIVITY_FEED_FILTERS = [
         activityTypes: ['callit.prediction.created', 'callit.prediction.completed'],
     },
     { id: 'expenses', label: 'Ausgaben', activityTypes: ['expenses.transaction.created'] },
+    { id: 'anilist', label: 'AniList', activityTypes: ['anilist.list_activity'] },
     { id: 'other', label: 'Sonstige' },
 ] as const satisfies readonly ActivityFeedFilterDefinition[];
 

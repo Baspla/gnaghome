@@ -5,6 +5,7 @@
     import TrendingUp from '@lucide/svelte/icons/trending-up';
     import UserRound from '@lucide/svelte/icons/user-round';
     import Wallet from '@lucide/svelte/icons/wallet';
+    import BookOpen from '@lucide/svelte/icons/book-open';
     import Button from '$lib/components/Button.svelte';
     import { ACTIVITY_FEED_FILTERS, type ActivityFeedFilterId } from '$lib/activity-feed/filters';
     import { activityFeedFilters } from '$lib/settings/activity-feed-filters.svelte';
@@ -13,6 +14,7 @@
         crewnow: Camera,
         callit: TrendingUp,
         expenses: Wallet,
+        anilist: BookOpen,
         other: Ellipsis,
     } satisfies Record<ActivityFeedFilterId, typeof Camera>;
 

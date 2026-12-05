@@ -14,6 +14,7 @@ import { createNotificationsModule } from './platform/notifications/module';
 import { createCustomEmojiModule } from './platform/custom-emoji/module';
 import { createReactionsModule } from './platform/reactions/module';
 import { createExpenseModule } from './apps/expenses/module';
+import { createAniListModule } from './integrations/anilist/module';
 
 const logger = createLogger('app');
 
@@ -47,6 +48,7 @@ type DiscussionsFeedDependency = Pick<import('./platform/discussions/service').D
 type DiscussionTargetAuthorizer = import('./platform/discussions/module').DiscussionTargetAuthorizer;
 type NotificationsServiceDependency = Pick<import('./platform/notifications/service').NotificationsService, 'getSettings' | 'setPreference' | 'saveSubscription' | 'removeSubscription' | 'removeAllSubscriptions'>;
 type ReactionsServiceDependency = Pick<import('./platform/reactions/service').ReactionsService, 'getReactions' | 'toggleReaction' | 'getCounts'>;
+type AniListServiceDependency = Pick<import('./integrations/anilist/service').AniListService, 'getAccountSettings' | 'linkAccount' | 'unlinkAccount' | 'getProfileStatistics' | 'listFeedActivities'>;
 
 export type AppDependencies = {
     getSession: SessionResolver;
@@ -68,6 +70,7 @@ export type AppDependencies = {
     canViewDiscussionTarget: DiscussionTargetAuthorizer;
     canViewReactionTarget: DiscussionTargetAuthorizer;
     notificationsService: NotificationsServiceDependency;
+    anilistService: AniListServiceDependency;
     vapidPublicKey?: string;
     realtimeModule: typeof createRealtimeModule;
     generateRealtimeToken: (user: import('better-auth').User) => Promise<import('./lib/result').Result<string, import('./lib/result').InternalError>>;
@@ -117,15 +120,16 @@ export function createApp(dependencies: AppDependencies) {
                         .get('/health', () => ({ status: 'ok' }))
                         .get('/status', () => ({ status: 'online' }))
                         .use(createUserModule(authMiddleware, dependencies.userService))
-                        .use(createActivityFeedModule(authMiddleware, dependencies.activityFeedService, dependencies.userService, dependencies.crewNowService, dependencies.discussionsFeedService, dependencies.reactionsService, dependencies.callitService, dependencies.expenseService))
                         .use(createDiscussionsModule(authMiddleware, dependencies.discussionsService, dependencies.canViewDiscussionTarget))
                         .use(createReactionsModule(authMiddleware, dependencies.reactionsService, dependencies.canViewReactionTarget))
                         .use(createNotificationsModule(authMiddleware, dependencies.notificationsService, dependencies.vapidPublicKey))
                         .use(createFilesModule(authMiddleware, dependencies.filesService))
                         .use(createCustomEmojiModule(authMiddleware, dependencies.customEmojiService))
+                        .use(createActivityFeedModule(authMiddleware, dependencies.activityFeedService, dependencies.userService, dependencies.crewNowService, dependencies.discussionsFeedService, dependencies.reactionsService, dependencies.callitService, dependencies.expenseService, dependencies.anilistService))
                         .use(createCrewNowModule(authMiddleware, dependencies.crewNowService, dependencies.crewNowPreferencesService))
                         .use(createCallItModule(authMiddleware, dependencies.callitService, dependencies.callItPreferencesService, dependencies.rescheduleCallItSync))
                         .use(createExpenseModule(authMiddleware, dependencies.expenseService))
+                        .use(createAniListModule(authMiddleware, dependencies.anilistService))
                         .use(dependencies.realtimeModule(authMiddleware, dependencies.generateRealtimeToken))
                 )
         );

@@ -8,6 +8,7 @@ import type { CallItService } from '../../apps/callit/service';
 import type { DiscussionsService } from '../discussions/service';
 import type { ReactionsService } from '../reactions/service';
 import type { ExpenseService } from '../../apps/expenses/service';
+import type { AniListFeedItem, AniListService } from '../../integrations/anilist/service';
 
 type ActivityFeedUserService = Pick<UserService, 'getUserAsUser'>;
 type ActivityFeedServiceDependency = Pick<ActivityFeedService, 'getFeed'>;
@@ -15,6 +16,7 @@ type ActivityFeedCrewNowService = Pick<CrewNowService, 'getPostForActivity' | 'g
 type ActivityFeedDiscussionsService = Pick<DiscussionsService, 'getMessageCounts'>;
 type ActivityFeedReactionsService = Pick<ReactionsService, 'getCounts'>;
 type ActivityFeedCallItService = Pick<CallItService, 'canViewPrediction'>;
+type ActivityFeedAniListService = Pick<AniListService, 'listFeedActivities'>;
 
 function toPublicUser(user: { id: string; name: string; image: string | null } | null) {
     return user ? { id: user.id, name: user.name, image: user.image } : null;
@@ -43,6 +45,39 @@ function toActivitySummary(
     };
 }
 
+type SourceCursor = { occurredAt: string; id: string };
+type MergedCursor = { app: SourceCursor | null; anilist: SourceCursor | null };
+type MergedEntry = { source: 'app' | 'anilist'; sourceId: string; item: ReturnType<typeof toActivitySummary> | AniListFeedItem };
+
+function decodeMergedCursor(rawId: string | undefined, occurredAt: Date | undefined): MergedCursor | null {
+    if (!rawId) return { app: null, anilist: null };
+    if (!rawId.startsWith('merge:')) {
+        return occurredAt ? { app: { occurredAt: occurredAt.toISOString(), id: rawId }, anilist: null } : null;
+    }
+    try {
+        const value: unknown = JSON.parse(decodeURIComponent(rawId.slice('merge:'.length)));
+        if (typeof value !== 'object' || value === null) return null;
+        const app = Reflect.get(value, 'app');
+        const anilist = Reflect.get(value, 'anilist');
+        const valid = (cursor: unknown): cursor is SourceCursor => typeof cursor === 'object' && cursor !== null
+            && typeof Reflect.get(cursor, 'occurredAt') === 'string'
+            && Number.isFinite(Date.parse(Reflect.get(cursor, 'occurredAt') as string))
+            && typeof Reflect.get(cursor, 'id') === 'string';
+        if ((app !== null && !valid(app)) || (anilist !== null && !valid(anilist))) return null;
+        if (app === null && anilist === null) return null;
+        return { app: app as SourceCursor | null, anilist: anilist as SourceCursor | null };
+    } catch {
+        return null;
+    }
+}
+
+function entryCompare(left: MergedEntry, right: MergedEntry): number {
+    const byTime = Date.parse(right.item.occurredAt) - Date.parse(left.item.occurredAt);
+    if (byTime !== 0) return byTime;
+    if (left.source !== right.source) return left.source === 'app' ? -1 : 1;
+    return left.sourceId === right.sourceId ? 0 : left.sourceId > right.sourceId ? -1 : 1;
+}
+
 export function createActivityFeedModule(
     authMiddleware: ReturnType<typeof createAuthMiddleware>,
     activityFeedService: ActivityFeedServiceDependency,
@@ -52,6 +87,7 @@ export function createActivityFeedModule(
     reactionsService?: ActivityFeedReactionsService,
     callItService?: ActivityFeedCallItService,
     expenseService?: Pick<ExpenseService, 'getActivityTarget'>,
+    aniListService?: ActivityFeedAniListService,
 ) {
     return new Elysia({ prefix: '/activity-feed', name: Modules.ACTIVITY_FEED })
         .use(authMiddleware)
@@ -67,12 +103,17 @@ export function createActivityFeedModule(
                     error: { status: 400, code: 'BAD_REQUEST', message: 'Invalid activity feed cursor' },
                 });
             }
-            const before = occurredAt && query.beforeId
-                ? { occurredAt, id: query.beforeId }
+            const mergedCursor = decodeMergedCursor(query.beforeId, occurredAt);
+            if (query.beforeId && !mergedCursor) {
+                return status(400, { error: { status: 400, code: 'BAD_REQUEST', message: 'Invalid activity feed cursor' } });
+            }
+            const pageSize = query.limit ?? 20;
+            const before = mergedCursor?.app
+                ? { occurredAt: new Date(mergedCursor.app.occurredAt), id: mergedCursor.app.id }
                 : undefined;
             const result = await activityFeedService.getFeed(
                 user.id,
-                { limit: query.limit, before },
+                { limit: aniListService ? 101 : pageSize + 1, before },
                 async (viewerId, activity) => {
                     const profileId = activity.targetType === 'platform.profile'
                         ? activity.targetId
@@ -97,7 +138,7 @@ export function createActivityFeedModule(
             );
             if (!result.ok) return status(result.error.status, { error: result.error });
 
-            const items: ReturnType<typeof toActivitySummary>[] = [];
+            const appItems: ReturnType<typeof toActivitySummary>[] = [];
             for (const activity of result.value.items) {
                 const profileId = activity.targetType === 'platform.profile'
                     ? activity.targetId
@@ -116,7 +157,7 @@ export function createActivityFeedModule(
                         }));
                         const reactionCount = target.value && reactionsService
                             ? (await reactionsService.getCounts('expenses.transaction', [activity.targetId]))[activity.targetId] ?? 0 : 0;
-                        items.push(Object.assign({}, toActivitySummary(activity, actorResult?.ok ? toPublicUser(actorResult.value) : null, null, 0, reactionCount), {
+                        appItems.push(Object.assign({}, toActivitySummary(activity, actorResult?.ok ? toPublicUser(actorResult.value) : null, null, 0, reactionCount), {
                             targetDeleted: !target.value, data: Object.assign({}, data, { people }),
                         }));
                         continue;
@@ -136,7 +177,7 @@ export function createActivityFeedModule(
                             const reactionCount = reactionsService
                                 ? (await reactionsService.getCounts('callit.prediction', [activity.targetId]))[activity.targetId] ?? 0
                                 : 0;
-                            items.push(toActivitySummary(
+                            appItems.push(toActivitySummary(
                                 activity,
                                 actorResult?.ok ? toPublicUser(actorResult.value) : null,
                                 subjectResult?.ok ? toPublicUser(subjectResult.value) : null,
@@ -157,7 +198,7 @@ export function createActivityFeedModule(
                     const reactionCount = reactionsService
                         ? (await reactionsService.getCounts('crewnow.post', [activity.targetId]))[activity.targetId] ?? 0
                         : 0;
-                    items.push({
+                    appItems.push({
                         ...toActivitySummary(
                             activity,
                             actorResult?.ok ? toPublicUser(actorResult.value) : null,
@@ -185,20 +226,54 @@ export function createActivityFeedModule(
                     ? await userService.getUserAsUser(user.id, activity.subjectUserId)
                     : null;
 
-                items.push(toActivitySummary(
+                appItems.push(toActivitySummary(
                     activity,
                     actorResult?.ok ? toPublicUser(actorResult.value) : null,
                     subjectResult?.ok ? toPublicUser(subjectResult.value) : null,
                 ));
             }
 
+            if (!aniListService) {
+                const pageItems = appItems.slice(0, pageSize);
+                const last = pageItems[pageItems.length - 1];
+                return {
+                    items: pageItems,
+                    nextCursor: last && (appItems.length > pageSize || result.value.nextCursor)
+                        ? { occurredAt: last.occurredAt, id: last.id }
+                        : null,
+                };
+            }
+
+            const providerPage = await aniListService.listFeedActivities({
+                limit: 100,
+                ...(mergedCursor?.anilist ? { before: { occurredAt: new Date(mergedCursor.anilist.occurredAt), id: mergedCursor.anilist.id } } : {}),
+            });
+            if (!providerPage.ok) return status(providerPage.error.status, { error: providerPage.error });
+            const appEntries: MergedEntry[] = appItems.map((item) => ({ source: 'app', sourceId: item.id, item }));
+            const anilistEntries: MergedEntry[] = providerPage.value.items.map((item) => ({ source: 'anilist', sourceId: item.id, item }));
+            const entries = [...appEntries, ...anilistEntries].sort(entryCompare);
+            const pageEntries = entries.slice(0, pageSize);
+            const last = pageEntries[pageEntries.length - 1];
+            const appOnPage = pageEntries.filter((entry) => entry.source === 'app');
+            const aniListOnPage = pageEntries.filter((entry) => entry.source === 'anilist');
+            const moreApp = appItems.length > appOnPage.length || Boolean(result.value.nextCursor);
+            const moreAniList = providerPage.value.hasMore || anilistEntries.length > aniListOnPage.length;
+            const lastAppIndex = appOnPage.length > 0 ? appEntries.indexOf(appOnPage[appOnPage.length - 1]!) : -1;
+            const lastAniListIndex = aniListOnPage.length > 0 ? anilistEntries.indexOf(aniListOnPage[aniListOnPage.length - 1]!) : -1;
+            const nextApp: SourceCursor | null = lastAppIndex >= 0
+                ? { occurredAt: appOnPage[appOnPage.length - 1]!.item.occurredAt, id: appOnPage[appOnPage.length - 1]!.sourceId }
+                : mergedCursor?.app
+                    ? mergedCursor.app
+                    : null;
+            const nextAniList: SourceCursor | null = lastAniListIndex >= 0
+                ? { occurredAt: aniListOnPage[aniListOnPage.length - 1]!.item.occurredAt, id: aniListOnPage[aniListOnPage.length - 1]!.sourceId }
+                : mergedCursor?.anilist
+                    ? mergedCursor.anilist
+                    : null;
             return {
-                items,
-                nextCursor: result.value.nextCursor
-                    ? {
-                        occurredAt: result.value.nextCursor.occurredAt.toISOString(),
-                        id: result.value.nextCursor.id,
-                    }
+                items: pageEntries.map((entry) => entry.item),
+                nextCursor: last && (moreApp || moreAniList)
+                    ? { occurredAt: last.item.occurredAt, id: `merge:${encodeURIComponent(JSON.stringify({ app: nextApp, anilist: nextAniList }))}` }
                     : null,
             };
         }, {

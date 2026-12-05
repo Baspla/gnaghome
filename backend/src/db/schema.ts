@@ -10,3 +10,4 @@ export * from '../platform/custom-emoji/schema';
 export * from '../apps/crewnow/schema';
 export * from '../apps/callit/schema';
 export * from '../apps/expenses/schema';
+export * from '../integrations/anilist/schema';

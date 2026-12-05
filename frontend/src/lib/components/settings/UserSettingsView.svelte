@@ -13,6 +13,7 @@
     import Users from "@lucide/svelte/icons/users";
     import Smile from "@lucide/svelte/icons/smile";
     import TrendingUp from "@lucide/svelte/icons/trending-up";
+    import Link from "@lucide/svelte/icons/link";
     import { api } from "$lib/api";
     import Button from '$lib/components/Button.svelte';
     import EmojiPicker from '$lib/components/EmojiPicker.svelte';
@@ -21,15 +22,17 @@
     import CrewNowPreferences from "./CrewNowPreferences.svelte";
     import CallItPreferences from "$lib/components/callit/CallItPreferences.svelte";
     import CallItAdminSettings from "$lib/components/callit/CallItAdminSettings.svelte";
+    import AniListIntegrationSettings from "./AniListIntegrationSettings.svelte";
     import { getCustomEmojis, refreshCustomEmojis } from "$lib/custom-emoji-catalog.svelte";
 
     const user = $derived(page.data.user ?? null);
-    type SettingsSection = "profile" | "appearance" | "notifications" | "preferences";
+    type SettingsSection = "profile" | "appearance" | "notifications" | "preferences" | "integrations";
     const sections: { id: SettingsSection; label: string; icon: typeof UserRound }[] = [
         { id: "profile", label: "Profil", icon: UserRound },
         { id: "appearance", label: "Darstellung", icon: Palette },
         { id: "notifications", label: "Benachrichtigungen", icon: Bell },
         { id: "preferences", label: "Präferenzen", icon: SlidersHorizontal },
+        { id: "integrations", label: "Integrationen", icon: Link },
     ];
     type AdminUser = { id: string; name: string; email: string; image: string | null };
     type AdminSection = "users" | "custom-emojis" | "callit";
@@ -364,6 +367,10 @@
             <div class="flex flex-col gap-8">
                 <CrewNowPreferences />
                 <CallItPreferences />
+            </div>
+        {:else if activeSection === "integrations"}
+            <div class="flex flex-col gap-8">
+                <AniListIntegrationSettings />
             </div>
         {:else if activeSection === "callit"}
             <CallItAdminSettings />

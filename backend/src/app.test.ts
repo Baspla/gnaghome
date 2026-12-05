@@ -59,6 +59,13 @@ function makeTestApp() {
             removeSubscription: async () => ok(false),
             removeAllSubscriptions: async () => ok(0),
         },
+        anilistService: {
+            getAccountSettings: async () => ok({ connected: false, username: null, anilistUserId: null, siteUrl: null }),
+            linkAccount: async () => ok({ connected: true, username: 'Alice', anilistUserId: 42, siteUrl: 'https://anilist.co/user/Alice' }),
+            unlinkAccount: async () => ok(null),
+            getProfileStatistics: async () => ok({ connected: false, username: null, siteUrl: null, statistics: [] }),
+            listFeedActivities: async () => ok({ items: [], hasMore: false }),
+        },
         filesService: {
             uploadFile: async () => ok({} as never),
             getFile: async () => ok({} as never),

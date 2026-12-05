@@ -18,7 +18,7 @@
 
     type Activity = {
         id: string;
-        type: 'crewnow.image_posted' | 'profile.updated' | 'profile.birthday' | 'callit.prediction.created' | 'callit.prediction.completed' | 'expenses.transaction.created';
+        type: 'crewnow.image_posted' | 'profile.updated' | 'profile.birthday' | 'callit.prediction.created' | 'callit.prediction.completed' | 'expenses.transaction.created' | 'anilist.list_activity';
         actor: { id: string; name: string; image: string | null } | null;
         subject: { id: string; name: string; image: string | null } | null;
         target: { type: string; id: string } | null;
@@ -42,6 +42,14 @@
             participantUserIds?: string[];
             actorName?: string;
             people?: Array<{ id: string; name: string; image: string | null; deleted: boolean }>;
+            activityId?: number;
+            activityUrl?: string | null;
+            status?: string | null;
+            progress?: string | null;
+            mediaId?: number | null;
+            mediaType?: 'ANIME' | 'MANGA' | null;
+            titleEnglish?: string | null;
+            titleRomaji?: string | null;
         };
         occurredAt: string;
     };
@@ -73,6 +81,9 @@
     }
 
     function activityHref(activity: Activity): string | null {
+        if (activity.type === 'anilist.list_activity' && activity.data.activityUrl?.startsWith('https://anilist.co/')) {
+            return activity.data.activityUrl;
+        }
         if (activity.type === 'expenses.transaction.created' && activity.target?.type === 'expenses.transaction' && !activity.targetDeleted) {
             return `/expenses/transactions/${encodeURIComponent(activity.target.id)}`;
         }
@@ -87,6 +98,7 @@
     }
 
     function activityLinkLabel(activity: Activity): string {
+        if (activity.type === 'anilist.list_activity') return 'AniList-Aktivität öffnen';
         if (activity.discussionId) {
             return `${activity.commentCount} ${activity.commentCount === 1 ? 'Kommentar' : 'Kommentare'} öffnen`;
         }
@@ -271,7 +283,15 @@
                                         <span class="font-semibold text-surface-950-50">{activity.data.actorName ?? 'Unbekannt'}</span>
                                     {/if}
                                 {/if}
-                                {#if activity.type === 'profile.updated' && activity.subject && activity.actor?.id !== activity.subject.id}
+                                {#if activity.type === 'anilist.list_activity'}
+                                    <span> hat die AniList-Liste aktualisiert: </span>
+                                    <span class="font-semibold text-surface-950-50">
+                                        {activity.data.titleEnglish || activity.data.titleRomaji || (activity.data.mediaType === 'MANGA' ? 'Manga' : 'Anime')}
+                                    </span>
+                                    {#if activity.data.status}<span> · {activity.data.status}</span>{/if}
+                                    {#if activity.data.progress}<span> ({activity.data.progress})</span>{/if}
+                                    <span>.</span>
+                                {:else if activity.type === 'profile.updated' && activity.subject && activity.actor?.id !== activity.subject.id}
                                     <span>hat das Profil von </span>
                                     <Username
                                         userId={activity.subject.id}
