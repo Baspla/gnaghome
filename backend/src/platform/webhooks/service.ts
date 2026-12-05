@@ -23,15 +23,6 @@ export type DiscordWebhookPayload = {
         timestamp?: string;
         fields?: Array<{ name: string; value: string; inline?: boolean }>;
     }>;
-    components?: Array<{
-        type: 1;
-        components: Array<{
-            type: 2;
-            style: 5;
-            label: string;
-            url: string;
-        }>;
-    }>;
     allowed_mentions?: { parse?: string[]; users?: string[]; roles?: string[]; replied_user?: boolean };
 };
 
@@ -84,7 +75,7 @@ function validPayload(payload: DiscordWebhookPayload): boolean {
             if (typeof embed !== 'object' || embed === null) return false;
             if (embed.title !== undefined && (typeof embed.title !== 'string' || embed.title.length > 256)) return false;
             if (embed.description !== undefined && (typeof embed.description !== 'string' || embed.description.length > 4_096)) return false;
-            if (embed.url !== undefined && (typeof embed.url !== 'string' || !isAllowedButtonUrl(embed.url))) return false;
+            if (embed.url !== undefined && (typeof embed.url !== 'string' || !isHttpsUrl(embed.url))) return false;
             if (embed.timestamp !== undefined && (typeof embed.timestamp !== 'string' || !Number.isFinite(Date.parse(embed.timestamp)))) return false;
             if (embed.fields !== undefined) {
                 if (!Array.isArray(embed.fields) || embed.fields.length > 25) return false;
@@ -98,18 +89,7 @@ function validPayload(payload: DiscordWebhookPayload): boolean {
         }
         if (textLength + (payload.content?.length ?? 0) > 6_000) return false;
     }
-    if (payload.components !== undefined) {
-        if (!Array.isArray(payload.components) || payload.components.length > 5) return false;
-        for (const row of payload.components) {
-            if (row.type !== 1 || !Array.isArray(row.components) || row.components.length < 1 || row.components.length > 5) return false;
-            for (const component of row.components) {
-                if (component.type !== 2 || component.style !== 5
-                    || typeof component.label !== 'string' || component.label.trim().length < 1 || component.label.length > 80
-                    || typeof component.url !== 'string' || !isAllowedButtonUrl(component.url)) return false;
-            }
-        }
-    }
-    if (!payload.content?.trim() && !payload.embeds?.length && !payload.components?.length) return false;
+    if (!payload.content?.trim() && !payload.embeds?.length) return false;
     try {
         return new TextEncoder().encode(JSON.stringify(payload)).byteLength <= MAX_PAYLOAD_LENGTH;
     } catch {
@@ -117,13 +97,10 @@ function validPayload(payload: DiscordWebhookPayload): boolean {
     }
 }
 
-function isAllowedButtonUrl(value: string): boolean {
+function isHttpsUrl(value: string): boolean {
     try {
         const url = new URL(value);
-        if (url.username || url.password) return false;
-        if (url.protocol === 'https:') return true;
-        const localHost = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
-        return url.protocol === 'http:' && localHost;
+        return url.protocol === 'https:';
     } catch {
         return false;
     }

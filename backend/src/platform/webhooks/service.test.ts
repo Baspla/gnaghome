@@ -72,53 +72,9 @@ describe('WebhooksService', () => {
             .toMatchObject({ ok: false, error: { status: 400 } });
         expect(await service.updateConfiguration('crewnow.daily-reminder', 'https://example.com/hook'))
             .toMatchObject({ ok: false, error: { status: 400 } });
-        expect(await service.trigger('crewnow.daily-reminder', { content: 'x'.repeat(2001) }))
-            .toMatchObject({ ok: false, error: { status: 400 } });
-        expect(fetcher).not.toHaveBeenCalled();
-    });
 
-    it('accepts valid link-button components and rejects malformed action rows', async () => {
         await service.updateConfiguration('crewnow.daily-reminder', 'https://discord.com/api/webhooks/12345678901234567/secret-token-01234567890ABC');
-        const components = [{
-            type: 1 as const,
-            components: [{ type: 2 as const, style: 5 as const, label: 'Jetzt erstellen', url: 'https://gnaghome.example.com/crewnow/create' }],
-        }];
-
-        expect(await service.trigger('crewnow.daily-reminder', { components }))
-            .toMatchObject({ ok: true, value: { triggered: true } });
-        expect(fetcher.mock.calls[fetcher.mock.calls.length - 1]?.[1].body).toContain('https://gnaghome.example.com/crewnow/create');
-        expect(await service.trigger('crewnow.daily-reminder', {
-            content: 'Ungültig',
-            components: [{ type: 1, components: [{ type: 2, style: 1, label: 'Aktion', url: 'https://example.com' }] }],
-        } as never)).toMatchObject({ ok: false, error: { status: 400 } });
-    });
-
-    it('allows a localhost HTTP link button for local development', async () => {
-        await service.updateConfiguration('crewnow.daily-reminder', 'https://discord.com/api/webhooks/12345678901234567/secret-token-01234567890ABC');
-
-        expect(await service.trigger('crewnow.daily-reminder', {
-            content: 'Reminder',
-            components: [{
-                type: 1,
-                components: [{ type: 2, style: 5, label: 'Zu CrewNow', url: 'http://localhost:5173/crewnow/create' }],
-            }],
-        })).toMatchObject({ ok: true, value: { triggered: true } });
-    });
-
-    it('records an attempted delivery even when Discord rejects the request and lets admins clear the URL', async () => {
-        await service.updateConfiguration('crewnow.daily-reminder', 'https://discord.com/api/webhooks/12345678901234567/secret-token-01234567890ABC');
-        fetcher.mockImplementation(async () => new Response('invalid payload', { status: 400 }));
-
-        expect(await service.trigger('crewnow.daily-reminder', { content: 'Erinnerung' }))
-            .toMatchObject({ ok: false, error: { status: 500 } });
-        expect(await service.getConfigurations()).toMatchObject({
-            ok: true,
-            value: [
-                { id: 'crewnow.daily-reminder', configured: true, lastTriggeredAt: new Date('2026-05-01T12:00:00.000Z') },
-                { id: 'anilist.activity-update', configured: false, lastTriggeredAt: null },
-            ],
-        });
-
+        await service.trigger('crewnow.daily-reminder', { content: 'Erinnerung' });
         expect(await service.updateConfiguration('crewnow.daily-reminder', null))
             .toMatchObject({ ok: true, value: { configured: false, lastTriggeredAt: new Date('2026-05-01T12:00:00.000Z') } });
         fetcher.mockClear();

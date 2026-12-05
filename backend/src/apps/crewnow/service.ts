@@ -117,7 +117,7 @@ export class CrewNowService {
             return;
         }
         const result = await this.webhooks.trigger('crewnow.daily-reminder', {
-            content: `<@&1202681903811920023> Its Crew Now Time! [Zu CrewNow](${createUrl})`,
+            content: `<@&1202681903811920023> Its Crew Now Time!\n[Zu CrewNow](${createUrl})`,
             allowed_mentions: { roles: ['1202681903811920023'] },
         });
         if (!result.ok) logger.warn('daily reminder webhook delivery failed', { error: result.error.message });

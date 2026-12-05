@@ -3,11 +3,73 @@ import { eq } from 'drizzle-orm';
 import { createDatabase } from '../../db/connection';
 import { ok } from '../../lib/result';
 import { user } from '../../platform/users/schema';
-import { AniListService, type AniListProvider } from './service';
+import { AniListService, buildAniListWebhookPayloads, type AniListFeedItem, type AniListProvider } from './service';
 import { anilistAccount, anilistActivity, anilistUserStatusStatistic } from './schema';
 import type { BroadcastPublisher } from '../../platform/realtime/service';
 
 const linkedAt = new Date('2026-02-01T12:00:00.000Z');
+
+function feedItem(overrides: Partial<AniListFeedItem> = {}): AniListFeedItem {
+    const data: AniListFeedItem['data'] = {
+        activityId: 1,
+        activityUrl: null,
+        mediaUrl: null,
+        status: 'watched',
+        progress: 'episode 17 - 19',
+        mediaId: 1,
+        mediaType: 'ANIME',
+        titleEnglish: 'WITCH WATCH',
+        titleRomaji: null,
+        ...overrides.data,
+    };
+    return {
+        id: 'activity-1',
+        type: 'anilist.list_activity',
+        actor: { id: 'user-1', name: 'Baspla', image: null },
+        subject: null,
+        target: { type: 'anilist.activity', id: '1' },
+        discussionId: null,
+        commentCount: 0,
+        reactionCount: 0,
+        occurredAt: linkedAt.toISOString(),
+        ...overrides,
+        data,
+    };
+}
+
+describe('AniList webhook payload formatting', () => {
+    it('ellipsizes long media titles without truncating status or episode progress', () => {
+        const payloads = buildAniListWebhookPayloads([feedItem({
+            data: {
+                ...feedItem().data,
+                titleEnglish: 'W'.repeat(100),
+                status: 'watched recently',
+                progress: 'episode 17 - 19',
+            },
+        })]);
+        const description = payloads[0]?.embeds?.[0]?.description ?? '';
+
+        expect(description).toContain(`watched recently episode 17 - 19 of ${'W'.repeat(79)}…`);
+        expect(description).not.toContain('W'.repeat(80));
+    });
+
+    it('splits full activity lines into multiple webhook messages instead of clipping them', () => {
+        const progress = 'episode 17 - 19 '.repeat(300).trim();
+        const activities = [1, 2, 3].map((activityId) => feedItem({
+            id: `activity-${activityId}`,
+            data: { ...feedItem().data, activityId, progress },
+        }));
+
+        const payloads = buildAniListWebhookPayloads(activities);
+        const descriptions = payloads.map((payload) => payload.embeds?.[0]?.description ?? '');
+        const expectedLines = activities.map((activity) => `• ${activity.actor.name} ${activity.data.status} ${activity.data.progress} of ${activity.data.titleEnglish}`);
+
+        expect(payloads.length).toBeGreaterThan(1);
+        const normalizeSpacing = (value: string) => value.replace(/\s+/g, ' ').trim();
+        expect(normalizeSpacing(descriptions.join(' '))).toBe(normalizeSpacing(expectedLines.join(' ')));
+        expect(descriptions.every((description) => description.length <= 4_096)).toBe(true);
+    });
+});
 
 function provider(overrides: Partial<AniListProvider> = {}): AniListProvider {
     return {
@@ -111,9 +173,14 @@ describe('AniListService', () => {
                 userId: id,
                 createdAt: Math.floor(linkedAt.getTime() / 1_000) + page * 10,
                 siteUrl: `https://anilist.co/activity/${page}`,
-                status: 'completed',
-                progress: null,
-                media: { id: page + 10, type: 'ANIME' as const, siteUrl: `https://anilist.co/anime/${page + 10}`, title: { english: 'English', romaji: 'Romaji' } },
+                status: page === 1 ? 'watched' : 'completed',
+                progress: page === 1 ? 'episode 17 - 19' : '3',
+                media: {
+                    id: page + 10,
+                    type: page === 1 ? 'ANIME' as const : 'MANGA' as const,
+                    siteUrl: `https://anilist.co/${page === 1 ? 'anime' : 'manga'}/${page + 10}`,
+                    title: { english: page === 1 ? 'WITCH WATCH' : 'Manga Title', romaji: 'Romaji' },
+                },
             }],
             hasNextPage: page === 1,
         }));
@@ -133,14 +200,14 @@ describe('AniListService', () => {
         expect(await database.db.select().from(anilistActivity)).toHaveLength(4);
         expect(await database.db.select().from(anilistActivity)).toEqual(expect.arrayContaining([
             expect.objectContaining({ mediaSiteUrl: 'https://anilist.co/anime/11' }),
-            expect.objectContaining({ mediaSiteUrl: 'https://anilist.co/anime/12' }),
+            expect.objectContaining({ mediaSiteUrl: 'https://anilist.co/manga/12' }),
         ]));
         const feed = await service.listFeedActivities({ limit: 10 });
         expect(feed).toMatchObject({ ok: true });
         if (feed.ok) {
             expect(feed.value.items[0]?.data).toMatchObject({
                 activityUrl: 'https://anilist.co/activity/2',
-                mediaUrl: 'https://anilist.co/anime/12',
+                mediaUrl: 'https://anilist.co/manga/12',
             });
         }
         expect(await database.db.select().from(anilistUserStatusStatistic)).toEqual(expect.arrayContaining([
@@ -150,9 +217,13 @@ describe('AniListService', () => {
         expect(webhookTrigger).toHaveBeenCalledTimes(1);
         expect(webhookTrigger.mock.calls[0]?.[0]).toBe('anilist.activity-update');
         expect(webhookTrigger.mock.calls[0]?.[1]).toMatchObject({ embeds: [{ title: 'Neue AniList-Aktivitäten' }] });
-        expect(JSON.stringify(webhookTrigger.mock.calls[0]?.[1])).toContain('English');
-        expect(JSON.stringify(webhookTrigger.mock.calls[0]?.[1])).toContain('completed');
-        expect(JSON.stringify(webhookTrigger.mock.calls[0]?.[1])).toContain('Second User');
+        const webhookDescription = JSON.stringify(webhookTrigger.mock.calls[0]?.[1]);
+        expect(webhookDescription).toContain('Gnaghome User watched episode 17 - 19 of WITCH WATCH');
+        expect(webhookDescription).toContain('Gnaghome User Manga Title');
+        expect(webhookDescription).toContain('Second User watched episode 17 - 19 of WITCH WATCH');
+        expect(webhookDescription).toContain('Second User Manga Title');
+        expect(webhookDescription).not.toContain('– WITCH WATCH');
+        expect(webhookDescription).not.toContain('completed');
         const events = broadcasts.mock.calls.map(([channels, event]) => ({ channels, event }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'activity-feed.changed', entityId: 'activity-feed' }) }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'anilist.user-stats.changed', entityId: 'user-1' }) }));

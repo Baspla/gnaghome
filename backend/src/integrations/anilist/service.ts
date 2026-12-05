@@ -15,6 +15,8 @@ const logger = createLogger('anilist');
 export const ANILIST_CACHE_RETENTION_DAYS = 90;
 export const ANILIST_CACHE_RETENTION_MS = ANILIST_CACHE_RETENTION_DAYS * 24 * 60 * 60 * 1_000;
 const MAX_ACTIVITY_PAGES_PER_ACCOUNT = 100;
+const MAX_WEBHOOK_DESCRIPTION_LENGTH = 4_000;
+const MAX_WEBHOOK_TITLE_LENGTH = 80;
 
 export type AniListProvider = Pick<AniListClient, 'lookupUser' | 'getUserById' | 'getActivityPage' | 'getStatistics'>;
 export type AniListAccountSettings = {
@@ -59,6 +61,65 @@ export type AniListProfileStatistics = {
         chaptersRead: number | null;
     }>;
 };
+
+function ellipsizeMediaTitle(title: string): string {
+    const characters = Array.from(title.replace(/[\r\n]/g, ' '));
+    if (characters.length <= MAX_WEBHOOK_TITLE_LENGTH) return characters.join('');
+    return `${characters.slice(0, MAX_WEBHOOK_TITLE_LENGTH - 1).join('')}…`;
+}
+
+export function buildAniListWebhookPayloads(activities: readonly AniListFeedItem[]): DiscordWebhookPayload[] {
+    if (activities.length === 0) return [];
+
+    const lines = activities.map((activity) => {
+        const title = ellipsizeMediaTitle(activity.data.titleEnglish ?? activity.data.titleRomaji ?? 'Unbekannt');
+        const status = activity.data.status ?? '';
+        const progress = activity.data.progress ?? '';
+        const actor = activity.actor.name;
+        const watchedEpisode = activity.data.mediaType === 'ANIME' && Boolean(progress);
+        const watchedProgress = [status, progress].filter(Boolean).join(' ');
+        const mediaText = watchedEpisode ? `${watchedProgress} of ${title}` : title;
+        return `• ${actor.replace(/[\r\n]/g, ' ')} ${mediaText.replace(/[\r\n]/g, ' ')}`;
+    });
+
+    const descriptions: string[] = [];
+    let current = '';
+    for (const line of lines) {
+        const next = current ? `${current}\n${line}` : line;
+        if (next.length <= MAX_WEBHOOK_DESCRIPTION_LENGTH) {
+            current = next;
+            continue;
+        }
+        if (current) {
+            descriptions.push(current);
+            current = '';
+        }
+
+        if (line.length <= MAX_WEBHOOK_DESCRIPTION_LENGTH) {
+            current = line;
+            continue;
+        }
+
+        let remaining = line;
+        while (remaining.length > MAX_WEBHOOK_DESCRIPTION_LENGTH) {
+            let splitAt = remaining.lastIndexOf(' ', MAX_WEBHOOK_DESCRIPTION_LENGTH);
+            if (splitAt <= 0) splitAt = MAX_WEBHOOK_DESCRIPTION_LENGTH;
+            descriptions.push(remaining.slice(0, splitAt));
+            remaining = remaining.slice(splitAt).trimStart();
+        }
+        current = remaining;
+    }
+    if (current) descriptions.push(current);
+
+    return descriptions.map((description) => ({
+        embeds: [{
+            title: `Neue AniList-Aktivitäten`,
+            description,
+            color: 0x560691,
+        }],
+        allowed_mentions: { parse: [] },
+    }));
+}
 
 function validUsername(username: unknown): username is string {
     return typeof username === 'string' && username.trim().length > 0 && username.trim().length <= 64;
@@ -467,36 +528,10 @@ export class AniListService {
 
     private async sendActivityWebhook(activities: AniListFeedItem[]): Promise<void> {
         if (!this.webhooks || activities.length === 0) return;
-        const lines = activities.map((activity) => {
-            const title = (activity.data.titleEnglish ?? activity.data.titleRomaji ?? 'Unbekannt').replace(/[\r\n]/g, ' ').slice(0, 30);
-            const status = activity.data.status?.replace(/[\r\n]/g, ' ').slice(0, 18) ?? null;
-            const action = [status, activity.data.progress].filter(Boolean).join(' ').replace(/[\r\n]/g, ' ').slice(0, 18);
-            const actor = activity.actor.name.replace(/[\r\n]/g, ' ').slice(0, 16);
-            return `• ${actor} ${action || 'Aktivität'} – ${title}`.slice(0, 72);
-        });
-        const maxDescriptionLength = 4_000;
-        let description = '';
-        let includedCount = 0;
-        for (const line of lines) {
-            const next = description ? `${description}\n${line}` : line;
-            if (next.length > maxDescriptionLength) break;
-            description = next;
-            includedCount++;
+        for (const payload of buildAniListWebhookPayloads(activities)) {
+            const result = await this.webhooks.trigger('anilist.activity-update', payload);
+            if (!result.ok) logger.warn('AniList activity webhook failed', { error: result.error.message });
         }
-        if (includedCount < activities.length) {
-            const omittedLine = `… und ${activities.length - includedCount} weitere Aktivitäten`;
-            description = `${description}${description ? '\n' : ''}${omittedLine}`.slice(0, maxDescriptionLength);
-        }
-        const payload: DiscordWebhookPayload = {
-            embeds: [{
-                title: `Neue AniList-Aktivitäten`,
-                description,
-                color: 0x02a9ff,
-            }],
-            allowed_mentions: { parse: [] },
-        };
-        const result = await this.webhooks.trigger('anilist.activity-update', payload);
-        if (!result.ok) logger.warn('AniList activity webhook failed', { error: result.error.message });
     }
 
     private async replaceStatistics(userId: string, anilistUserId: number, statistics: AniListStatistic[], fetchedAt: Date): Promise<void> {

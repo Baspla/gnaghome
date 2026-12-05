@@ -81,7 +81,7 @@ describe('CrewNowService', () => {
         await service.triggerDailyReminderWebhook();
 
         expect(webhookTrigger).toHaveBeenCalledWith('crewnow.daily-reminder', {
-            content: '<@&1202681903811920023> Its Crew Now Time! [Zu CrewNow](https://gnaghome.example.com/crewnow/create)',
+            content: '<@&1202681903811920023> Its Crew Now Time!\n[Zu CrewNow](https://gnaghome.example.com/crewnow/create)',
             allowed_mentions: { roles: ['1202681903811920023'] },
         });
     });
