@@ -93,6 +93,18 @@ describe('WebhooksService', () => {
         } as never)).toMatchObject({ ok: false, error: { status: 400 } });
     });
 
+    it('allows a localhost HTTP link button for local development', async () => {
+        await service.updateConfiguration('crewnow.daily-reminder', 'https://discord.com/api/webhooks/12345678901234567/secret-token-01234567890ABC');
+
+        expect(await service.trigger('crewnow.daily-reminder', {
+            content: 'Reminder',
+            components: [{
+                type: 1,
+                components: [{ type: 2, style: 5, label: 'Zu CrewNow', url: 'http://localhost:5173/crewnow/create' }],
+            }],
+        })).toMatchObject({ ok: true, value: { triggered: true } });
+    });
+
     it('records an attempted delivery even when Discord rejects the request and lets admins clear the URL', async () => {
         await service.updateConfiguration('crewnow.daily-reminder', 'https://discord.com/api/webhooks/12345678901234567/secret-token-01234567890ABC');
         fetcher.mockImplementation(async () => new Response('invalid payload', { status: 400 }));

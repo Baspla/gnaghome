@@ -63,6 +63,17 @@ function normalizeDiscordWebhookUrl(value: unknown): string | null {
     }
 }
 
+function maskDiscordWebhookUrl(value: string): string {
+    const url = new URL(value);
+    const pathSegments = url.pathname.split('/');
+    if (pathSegments.length === 5 && pathSegments[1] === 'api' && pathSegments[2] === 'webhooks') {
+        pathSegments[4] = '[REDACTED]';
+        url.pathname = pathSegments.join('/');
+        return url.toString();
+    }
+    return `${url.origin}/[REDACTED]`;
+}
+
 function validPayload(payload: DiscordWebhookPayload): boolean {
     if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return false;
     if (payload.content !== undefined && (typeof payload.content !== 'string' || payload.content.length > DISCORD_CONTENT_LIMIT)) return false;
@@ -73,7 +84,7 @@ function validPayload(payload: DiscordWebhookPayload): boolean {
             if (typeof embed !== 'object' || embed === null) return false;
             if (embed.title !== undefined && (typeof embed.title !== 'string' || embed.title.length > 256)) return false;
             if (embed.description !== undefined && (typeof embed.description !== 'string' || embed.description.length > 4_096)) return false;
-            if (embed.url !== undefined && (typeof embed.url !== 'string' || !isHttpsUrl(embed.url))) return false;
+            if (embed.url !== undefined && (typeof embed.url !== 'string' || !isAllowedButtonUrl(embed.url))) return false;
             if (embed.timestamp !== undefined && (typeof embed.timestamp !== 'string' || !Number.isFinite(Date.parse(embed.timestamp)))) return false;
             if (embed.fields !== undefined) {
                 if (!Array.isArray(embed.fields) || embed.fields.length > 25) return false;
@@ -94,7 +105,7 @@ function validPayload(payload: DiscordWebhookPayload): boolean {
             for (const component of row.components) {
                 if (component.type !== 2 || component.style !== 5
                     || typeof component.label !== 'string' || component.label.trim().length < 1 || component.label.length > 80
-                    || typeof component.url !== 'string' || !isHttpsUrl(component.url)) return false;
+                    || typeof component.url !== 'string' || !isAllowedButtonUrl(component.url)) return false;
             }
         }
     }
@@ -106,9 +117,13 @@ function validPayload(payload: DiscordWebhookPayload): boolean {
     }
 }
 
-function isHttpsUrl(value: string): boolean {
+function isAllowedButtonUrl(value: string): boolean {
     try {
-        return new URL(value).protocol === 'https:';
+        const url = new URL(value);
+        if (url.username || url.password) return false;
+        if (url.protocol === 'https:') return true;
+        const localHost = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+        return url.protocol === 'http:' && localHost;
     } catch {
         return false;
     }
@@ -197,10 +212,16 @@ export class WebhooksService {
 
             let response: Response;
             try {
+                const requestPayload = { ...payload, allowed_mentions: payload.allowed_mentions ?? { parse: [] } };
+                logger.info('sending Discord webhook request', {
+                    webhookId,
+                    url: maskDiscordWebhookUrl(record.url),
+                    payload: requestPayload,
+                });
                 response = await this.fetcher(record.url, {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({ ...payload, allowed_mentions: payload.allowed_mentions ?? { parse: [] } }),
+                    body: JSON.stringify(requestPayload),
                     redirect: 'error',
                     signal: AbortSignal.timeout(10_000),
                 });
