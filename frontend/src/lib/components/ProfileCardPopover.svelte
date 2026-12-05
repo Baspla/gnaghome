@@ -15,7 +15,6 @@
         size?: string;
         class?: string;
         avatarClass?: string;
-        suffix?: string;
     };
 
     let {
@@ -26,7 +25,6 @@
         size = 'h-10 w-10',
         class: className,
         avatarClass,
-        suffix = '',
     }: Props = $props();
 
     let open = $state(false);
@@ -159,13 +157,12 @@
         aria-label={triggerType === 'avatar' ? `Profil von ${name} anzeigen` : undefined}
         class={triggerType === 'avatar'
             ? ['inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', className]
-            : ['cursor-pointer text-primary-700-300 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', className]}
+            : ['inline cursor-pointer appearance-none border-0 bg-transparent p-0 align-baseline text-primary-700-300 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', className]}
     >
         {#if triggerType === 'avatar'}
             <ProfileAvatar {image} {name} {size} class={avatarClass} />
-        {:else}{name}{suffix}{/if}
-    </Popover.Trigger>
-    <Popover.Portal>
+        {:else}{name}{/if}
+    </Popover.Trigger><Popover.Portal>
         <Popover.Content
             onCloseAutoFocus={(event) => event.preventDefault()}
             side="bottom"
