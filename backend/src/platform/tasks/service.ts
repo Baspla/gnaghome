@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../../db/connection';
 import { err, ok, type BadRequestError, type InternalError, type NotFoundError, type Result } from '../../lib/result';
 import { createLogger } from '../../lib/logger';
@@ -30,6 +30,12 @@ export type TaskWorker<Payload> = (payload: Payload) => void | Promise<void>;
 export type TaskState = {
     tasks: Array<Omit<TaskRecord, 'payload'>>;
     schedules: Array<Omit<TaskScheduleRecord, 'payload'>>;
+};
+
+export type ScheduledTaskState = {
+    schedules: Array<Omit<TaskScheduleRecord, 'payload'> & {
+        lastRun: Omit<TaskRecord, 'payload'> | null;
+    }>;
 };
 
 export type TaskRunResult = {
@@ -93,12 +99,13 @@ export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
     async enqueueTask<TType extends TaskName<Payloads>>(
         taskType: TType,
         payload: TaskPayload<Payloads, TType>,
-        options: { maxAttempts?: number; id?: string; runAt?: Date } = {},
+        options: { maxAttempts?: number; id?: string; runAt?: Date; sourceScheduleKey?: string } = {},
     ): Promise<Result<TaskRecord, BadRequestError | InternalError>> {
         const serialized = serializePayload(payload);
         const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
         if (!validIdentifier(taskType) || serialized === null
             || (options.id !== undefined && !validIdentifier(options.id))
+            || (options.sourceScheduleKey !== undefined && !validIdentifier(options.sourceScheduleKey))
             || (options.runAt !== undefined && (!(options.runAt instanceof Date) || !Number.isFinite(options.runAt.getTime())))
             || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > MAX_ALLOWED_ATTEMPTS) {
             return err({ status: 400, code: 'BAD_REQUEST', message: 'Invalid task type, payload, or retry limit' });
@@ -116,7 +123,7 @@ export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
             startedAt: null,
             finishedAt: null,
             lastError: null,
-            sourceScheduleKey: null,
+            sourceScheduleKey: options.sourceScheduleKey ?? null,
             scheduledFor: null,
             createdAt: now,
             updatedAt: now,
@@ -217,6 +224,62 @@ export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
         } catch (error) {
             logger.error('failed to read task state', { error: String(error) });
             return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Failed to read task state' });
+        }
+    }
+
+    async getScheduledTaskState(): Promise<Result<ScheduledTaskState, InternalError>> {
+        try {
+            const schedules = await this.db.select().from(taskSchedule).orderBy(asc(taskSchedule.scheduleKey));
+            const scheduledTasks: ScheduledTaskState['schedules'] = [];
+            for (const schedule of schedules) {
+                const [latestStartedRun] = await this.db.select().from(task)
+                    .where(and(eq(task.sourceScheduleKey, schedule.scheduleKey), sql`${task.attempts} > 0`))
+                    .orderBy(desc(task.updatedAt), desc(task.id))
+                    .limit(1);
+                const { payload: _schedulePayload, ...scheduleWithoutPayload } = schedule;
+                const lastRunWithoutPayload = latestStartedRun
+                    ? (({ payload: _taskPayload, ...run }) => run)(latestStartedRun)
+                    : null;
+                scheduledTasks.push({
+                    ...scheduleWithoutPayload,
+                    lastRun: lastRunWithoutPayload,
+                });
+            }
+            return ok({ schedules: scheduledTasks });
+        } catch (error) {
+            logger.error('failed to read scheduled task state', { error: String(error) });
+            return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Failed to read scheduled task state' });
+        }
+    }
+
+    async triggerScheduleNow(
+        scheduleKey: string,
+    ): Promise<Result<TaskRecord, BadRequestError | NotFoundError | InternalError>> {
+        if (!validIdentifier(scheduleKey)) {
+            return err({ status: 400, code: 'BAD_REQUEST', message: 'Invalid task schedule key' });
+        }
+
+        try {
+            const [schedule] = await this.db.select().from(taskSchedule)
+                .where(eq(taskSchedule.scheduleKey, scheduleKey)).limit(1);
+            if (!schedule) return err({ status: 404, code: 'NOT_FOUND', message: 'Task schedule not found' });
+            if (!this.workers.has(schedule.taskType)) {
+                return err({ status: 400, code: 'BAD_REQUEST', message: 'No worker is registered for this task schedule' });
+            }
+
+            const payload = parsePayload(schedule.payload);
+            if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+                return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Task schedule payload is invalid' });
+            }
+            const queued = await this.enqueueTask(
+                schedule.taskType as TaskName<Payloads>,
+                payload as TaskPayload<Payloads, TaskName<Payloads>>,
+                { maxAttempts: schedule.maxAttempts, sourceScheduleKey: schedule.scheduleKey },
+            );
+            return queued;
+        } catch (error) {
+            logger.error('failed to trigger scheduled task', { scheduleKey, error: String(error) });
+            return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Failed to trigger scheduled task' });
         }
     }
 

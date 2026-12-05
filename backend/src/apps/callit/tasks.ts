@@ -47,6 +47,7 @@ export async function setupCallItSync(tasks: TasksService, service: CallItServic
     if (!scheduled.ok) throw new Error(scheduled.error.message);
     const queued = await tasks.enqueueTask(CALL_IT_SYNC_TASK, {}, {
         id: `callit-sync-startup-${Date.now()}`,
+        sourceScheduleKey: CALL_IT_SYNC_SCHEDULE_KEY,
     });
     if (!queued.ok) throw new Error(queued.error.message);
 }

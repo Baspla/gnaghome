@@ -35,7 +35,7 @@ describe('activity feed HTTP module', () => {
         discussionId: null;
         commentCount: 0;
         reactionCount: 0;
-        data: { activityId: number; activityUrl: string | null; status: string | null; progress: string | null; mediaId: number | null; mediaType: 'ANIME' | 'MANGA' | null; titleEnglish: string | null; titleRomaji: string | null };
+        data: { activityId: number; activityUrl: string | null; mediaUrl: string | null; status: string | null; progress: string | null; mediaId: number | null; mediaType: 'ANIME' | 'MANGA' | null; titleEnglish: string | null; titleRomaji: string | null };
         occurredAt: string;
     }>;
 
@@ -120,7 +120,7 @@ describe('activity feed HTTP module', () => {
         anilistItems = [{
             id: 'anilist:42:10', type: 'anilist.list_activity', actor: { id: 'actor-1', name: 'Alice', image: null }, subject: null,
             target: { type: 'anilist.activity', id: '10' }, discussionId: null, commentCount: 0, reactionCount: 0,
-            data: { activityId: 10, activityUrl: null, status: 'completed', progress: null, mediaId: 10, mediaType: 'ANIME', titleEnglish: 'Title', titleRomaji: null }, occurredAt,
+            data: { activityId: 10, activityUrl: null, mediaUrl: 'https://anilist.co/anime/10', status: 'completed', progress: null, mediaId: 10, mediaType: 'ANIME', titleEnglish: 'Title', titleRomaji: null }, occurredAt,
         }];
         anilistEnabled = true;
         const first = await app().handle(new Request('http://localhost/activity-feed?limit=1'));
@@ -137,7 +137,7 @@ describe('activity feed HTTP module', () => {
         anilistItems = [10, 9].map((id) => ({
             id: `anilist:42:${String(id).padStart(16, '0')}`, type: 'anilist.list_activity' as const, actor: { id: 'actor-1', name: 'Alice', image: null }, subject: null,
             target: { type: 'anilist.activity' as const, id: String(id) }, discussionId: null, commentCount: 0 as const, reactionCount: 0 as const,
-            data: { activityId: id, activityUrl: null, status: 'completed', progress: null, mediaId: id, mediaType: 'ANIME' as const, titleEnglish: `Title ${id}`, titleRomaji: null },
+            data: { activityId: id, activityUrl: null, mediaUrl: `https://anilist.co/anime/${id}`, status: 'completed', progress: null, mediaId: id, mediaType: 'ANIME' as const, titleEnglish: `Title ${id}`, titleRomaji: null },
             occurredAt: '2026-10-28T12:00:00.000Z',
         }));
         anilistEnabled = true;
@@ -166,7 +166,7 @@ describe('activity feed HTTP module', () => {
             actor: { id: 'actor-1', name: 'Alice', image: null }, subject: null,
             target: { type: 'anilist.activity' as const, id: String(id) }, discussionId: null,
             commentCount: 0 as const, reactionCount: 0 as const,
-            data: { activityId: id, activityUrl: null, status: 'completed', progress: null, mediaId: id, mediaType: 'ANIME' as const, titleEnglish: `Title ${id}`, titleRomaji: null },
+            data: { activityId: id, activityUrl: null, mediaUrl: `https://anilist.co/anime/${id}`, status: 'completed', progress: null, mediaId: id, mediaType: 'ANIME' as const, titleEnglish: `Title ${id}`, titleRomaji: null },
             occurredAt: new Date(Date.parse('2026-10-28T12:00:00.000Z') - (101 - id) * 1_000).toISOString(),
         }));
         anilistEnabled = true;

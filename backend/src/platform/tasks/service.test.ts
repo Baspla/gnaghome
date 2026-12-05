@@ -152,6 +152,87 @@ describe('TasksService', () => {
         expect(state.schedules[0]).not.toHaveProperty('payload');
     });
 
+    it('queues an immediate execution for a schedule without changing its recurrence', async () => {
+        const handled: string[] = [];
+        service.registerWorker('test.collect', async ({ value }) => { handled.push(value); });
+        const scheduled = unwrap(await service.scheduleTask('daily-collector', 'test.collect', { value: 'scheduled' }, '0 0 * * *'));
+
+        const triggered = await service.triggerScheduleNow('daily-collector');
+
+        expect(triggered).toMatchObject({
+            ok: true,
+            value: {
+                taskType: 'test.collect',
+                status: 'queued',
+                runAt: now,
+                sourceScheduleKey: 'daily-collector',
+                scheduledFor: null,
+                payload: '{"value":"scheduled"}',
+            },
+        });
+        const unchangedSchedule = unwrap(await service.getTaskState()).schedules[0];
+        expect(unchangedSchedule).toMatchObject({
+            scheduleKey: scheduled.scheduleKey,
+            nextRunAt: scheduled.nextRunAt,
+            lastRunAt: scheduled.lastRunAt,
+        });
+
+        await service.runOnce();
+
+        expect(handled).toEqual(['scheduled']);
+        expect(unwrap(await service.getTaskState()).tasks[0]).toMatchObject({
+            status: 'succeeded',
+            sourceScheduleKey: 'daily-collector',
+            startedAt: now,
+            finishedAt: now,
+        });
+    });
+
+    it('returns payload-free scheduled-task summaries and the most recent execution', async () => {
+        service.registerWorker('test.collect', async () => {});
+        await service.scheduleTask('nightly', 'test.collect', { value: 'secret' }, '0 0 * * *');
+        const triggered = unwrap(await service.triggerScheduleNow('nightly'));
+        await service.runOnce();
+
+        const state = unwrap(await service.getScheduledTaskState());
+
+        expect(state.schedules).toMatchObject([{
+            scheduleKey: 'nightly',
+            taskType: 'test.collect',
+            cronExpression: '0 0 * * *',
+            lastRun: {
+                status: 'succeeded',
+                startedAt: now,
+                finishedAt: now,
+                lastError: null,
+            },
+        }]);
+        expect(state.schedules[0]).not.toHaveProperty('payload');
+        expect(state.schedules[0]?.lastRun).not.toHaveProperty('payload');
+        expect(triggered.payload).toBe('{"value":"secret"}');
+    });
+
+    it('does not report a queued task as having run yet', async () => {
+        await service.scheduleTask('nightly', 'test.collect', { value: 'queued' }, '0 0 * * *');
+        await service.triggerScheduleNow('nightly');
+
+        const state = unwrap(await service.getScheduledTaskState());
+
+        expect(state.schedules[0]?.lastRun).toBeNull();
+    });
+
+    it('rejects a run-now request for an unknown schedule or a schedule without a worker', async () => {
+        expect(await service.triggerScheduleNow('missing')).toMatchObject({
+            ok: false,
+            error: { status: 404 },
+        });
+        await service.scheduleTask('unregistered', 'test.collect', { value: 'no worker' }, '0 0 * * *');
+        expect(await service.triggerScheduleNow('unregistered')).toMatchObject({
+            ok: false,
+            error: { status: 400 },
+        });
+    });
+
     it('recovers tasks left running by a process restart', async () => {
         const enqueued = await service.enqueueTask('test.collect', { value: 'restart' });
         expect(enqueued.ok).toBe(true);

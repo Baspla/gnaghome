@@ -15,6 +15,7 @@ import { createCustomEmojiModule } from './platform/custom-emoji/module';
 import { createReactionsModule } from './platform/reactions/module';
 import { createExpenseModule } from './apps/expenses/module';
 import { createAniListModule } from './integrations/anilist/module';
+import { createTasksModule } from './platform/tasks/module';
 
 const logger = createLogger('app');
 
@@ -49,6 +50,7 @@ type DiscussionTargetAuthorizer = import('./platform/discussions/module').Discus
 type NotificationsServiceDependency = Pick<import('./platform/notifications/service').NotificationsService, 'getSettings' | 'setPreference' | 'saveSubscription' | 'removeSubscription' | 'removeAllSubscriptions'>;
 type ReactionsServiceDependency = Pick<import('./platform/reactions/service').ReactionsService, 'getReactions' | 'toggleReaction' | 'getCounts'>;
 type AniListServiceDependency = Pick<import('./integrations/anilist/service').AniListService, 'getAccountSettings' | 'linkAccount' | 'unlinkAccount' | 'getProfileStatistics' | 'listFeedActivities'>;
+type TasksServiceDependency = Pick<import('./platform/tasks/service').TasksService, 'getScheduledTaskState' | 'triggerScheduleNow'>;
 
 export type AppDependencies = {
     getSession: SessionResolver;
@@ -71,6 +73,7 @@ export type AppDependencies = {
     canViewReactionTarget: DiscussionTargetAuthorizer;
     notificationsService: NotificationsServiceDependency;
     anilistService: AniListServiceDependency;
+    tasksService: TasksServiceDependency;
     vapidPublicKey?: string;
     realtimeModule: typeof createRealtimeModule;
     generateRealtimeToken: (user: import('better-auth').User) => Promise<import('./lib/result').Result<string, import('./lib/result').InternalError>>;
@@ -130,6 +133,7 @@ export function createApp(dependencies: AppDependencies) {
                         .use(createCallItModule(authMiddleware, dependencies.callitService, dependencies.callItPreferencesService, dependencies.rescheduleCallItSync))
                         .use(createExpenseModule(authMiddleware, dependencies.expenseService))
                         .use(createAniListModule(authMiddleware, dependencies.anilistService))
+                        .use(createTasksModule(authMiddleware, dependencies.tasksService))
                         .use(dependencies.realtimeModule(authMiddleware, dependencies.generateRealtimeToken))
                 )
         );

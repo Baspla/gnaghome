@@ -4,9 +4,30 @@ import { user } from '../users/schema';
 import { notificationPreference, dailyReminderSchedule, notificationTopic } from './schema';
 import { storedFile } from '../files/schema';
 import { getBerlinDayRange, getRandomBerlinReminderTime, runDailyCrewNowReminder } from './reminder';
+import { setupDailyCrewNowReminder } from './reminder';
+import { TasksService } from '../tasks/service';
 import { crewNowPost } from '../../apps/crewnow/schema';
 
 describe('CrewNow reminder time helpers', () => {
+    it('attributes the immediate startup preparation to its recurring schedule', async () => {
+        const database = await createDatabase(':memory:');
+        try {
+            const tasks = new TasksService(database.db);
+            tasks.registerWorker('notifications.crewnow-reminder.prepare', async () => {});
+            await setupDailyCrewNowReminder(tasks);
+
+            const state = await tasks.getTaskState();
+            expect(state).toMatchObject({
+                ok: true,
+                value: {
+                    tasks: [{ taskType: 'notifications.crewnow-reminder.prepare', sourceScheduleKey: 'notifications.crewnow-reminder-daily-prepare' }],
+                },
+            });
+        } finally {
+            database.close();
+        }
+    });
+
     it('chooses a random server-wide time within 09:00–20:00 Europe/Berlin', () => {
         const morning = getRandomBerlinReminderTime('2026-01-15', () => 0);
         const evening = getRandomBerlinReminderTime('2026-01-15', () => 0.999999);

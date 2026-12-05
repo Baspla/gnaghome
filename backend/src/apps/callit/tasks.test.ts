@@ -71,7 +71,7 @@ describe('Call It tasks', () => {
             ok: true,
             value: {
                 schedules: [{ scheduleKey: CALL_IT_SYNC_SCHEDULE_KEY }],
-                tasks: [{ taskType: CALL_IT_SYNC_TASK, status: 'queued' }],
+                tasks: [{ taskType: CALL_IT_SYNC_TASK, status: 'queued', sourceScheduleKey: CALL_IT_SYNC_SCHEDULE_KEY }],
             },
         });
     });

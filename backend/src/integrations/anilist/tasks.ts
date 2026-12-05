@@ -41,6 +41,7 @@ export async function setupAniListTasks(tasks: TasksService): Promise<void> {
     if (!retentionSchedule.ok) throw new Error(retentionSchedule.error.message);
     const queued = await tasks.enqueueTask(ANILIST_RETENTION_TASK, {}, {
         id: `anilist-retention-startup-${new Date().toISOString().slice(0, 13)}`,
+        sourceScheduleKey: ANILIST_RETENTION_SCHEDULE_KEY,
     });
     if (!queued.ok) throw new Error(queued.error.message);
 }

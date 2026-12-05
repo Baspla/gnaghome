@@ -25,6 +25,7 @@ export const anilistActivity = sqliteTable('anilist_activity', {
     occurredAt: integer('occurred_at', { mode: 'timestamp' }).notNull(),
     siteUrl: text('site_url'),
     mediaId: integer('media_id'),
+    mediaSiteUrl: text('media_site_url'),
     mediaType: text('media_type', { enum: ['ANIME', 'MANGA'] }),
     mediaTitleEnglish: text('media_title_english'),
     mediaTitleRomaji: text('media_title_romaji'),

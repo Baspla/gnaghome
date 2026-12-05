@@ -50,6 +50,8 @@ describe('AniList tasks', () => {
             [ANILIST_SYNC_SCHEDULE_KEY, '*/15 * * * *'],
             [ANILIST_RETENTION_SCHEDULE_KEY, '17 * * * *'],
         ]);
-        expect(state.value.tasks.map(({ taskType, status }) => [taskType, status])).toEqual([[ANILIST_RETENTION_TASK, 'queued']]);
+        expect(state.value.tasks.map(({ taskType, status, sourceScheduleKey }) => [taskType, status, sourceScheduleKey])).toEqual([
+            [ANILIST_RETENTION_TASK, 'queued', ANILIST_RETENTION_SCHEDULE_KEY],
+        ]);
     });
 });

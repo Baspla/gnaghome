@@ -30,6 +30,7 @@ describe('AniListClient', () => {
             expect(body.query).toContain('userId_in: $userIds');
             expect(body.query).toContain('english');
             expect(body.query).toContain('romaji');
+            expect(body.query).toContain('siteUrl');
             expect(body.query).not.toContain('userPreferred');
             expect(body.query).not.toContain('TextActivity');
             expect(body.query).not.toContain('MessageActivity');
@@ -44,7 +45,7 @@ describe('AniListClient', () => {
                     siteUrl: 'https://anilist.co/activity/9001',
                     status: 'completed',
                     progress: null,
-                    media: { id: 15, type: 'ANIME', title: { english: 'Title', romaji: 'Romaji' } },
+                    media: { id: 15, type: 'ANIME', siteUrl: 'https://anilist.co/anime/15', title: { english: 'Title', romaji: 'Romaji' } },
                 }],
             } } });
         });
@@ -58,7 +59,7 @@ describe('AniListClient', () => {
                 siteUrl: 'https://anilist.co/activity/9001',
                 status: 'completed',
                 progress: null,
-                media: { id: 15, type: 'ANIME', title: { english: 'Title', romaji: 'Romaji' } },
+                media: { id: 15, type: 'ANIME', siteUrl: 'https://anilist.co/anime/15', title: { english: 'Title', romaji: 'Romaji' } },
             }],
             hasNextPage: false,
         });

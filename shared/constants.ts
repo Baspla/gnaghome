@@ -10,6 +10,7 @@ export const Modules = {
     NOTIFICATIONS: 'notifications',
     CALL_IT: 'callit',
     ANILIST: 'anilist',
+    TASKS: 'tasks',
 } as const;
 
 export const RealtimeChannels = {

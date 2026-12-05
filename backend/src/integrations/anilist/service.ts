@@ -34,6 +34,7 @@ export type AniListFeedItem = {
     data: {
         activityId: number;
         activityUrl: string | null;
+        mediaUrl: string | null;
         status: string | null;
         progress: string | null;
         mediaId: number | null;
@@ -84,6 +85,7 @@ function activityRow(userId: string, providerUserId: number, activity: AniListAc
         occurredAt: new Date(activity.createdAt * 1_000),
         siteUrl: validAniListUrl(activity.siteUrl),
         mediaId: activity.media?.id ?? null,
+        mediaSiteUrl: validAniListUrl(activity.media?.siteUrl ?? null),
         mediaType: activity.media?.type ?? null,
         mediaTitleEnglish: activity.media?.title.english ?? null,
         mediaTitleRomaji: activity.media?.title.romaji ?? null,
@@ -479,6 +481,7 @@ export class AniListService {
             data: {
                 activityId: activity.anilistActivityId,
                 activityUrl: validAniListUrl(activity.siteUrl),
+                mediaUrl: validAniListUrl(activity.mediaSiteUrl),
                 status: activity.status,
                 progress: activity.progress,
                 mediaId: activity.mediaId,

@@ -200,6 +200,7 @@ export async function setupDailyCrewNowReminder(tasks: TasksService): Promise<vo
     if (!schedule.ok) throw new Error(schedule.error.message);
     const queued = await tasks.enqueueTask('notifications.crewnow-reminder.prepare', {}, {
         id: `crewnow-reminder-prepare-${getBerlinDayRange(new Date()).day}`,
+        sourceScheduleKey: 'notifications.crewnow-reminder-daily-prepare',
     });
     if (!queued.ok) throw new Error(queued.error.message);
 }

@@ -14,6 +14,7 @@ export type AniListActivity = {
     media: {
         id: number;
         type: 'ANIME' | 'MANGA';
+        siteUrl: string | null;
         title: { english: string | null; romaji: string | null };
     } | null;
 };
@@ -55,7 +56,7 @@ const ACTIVITY_QUERY = `
             activities(userId_in: $userIds, createdAt_greater: $createdAtGreater, type: MEDIA_LIST, sort: [ID_DESC]) {
                 ... on ListActivity {
                     __typename id userId createdAt siteUrl status progress
-                    media { id type title { english romaji } }
+                    media { id type siteUrl title { english romaji } }
                 }
             }
         }
@@ -117,13 +118,17 @@ function parseActivity(value: unknown): AniListActivity {
     let media: AniListActivity['media'] = null;
     if (value.media !== null) {
         if (!isObject(value.media) || !isNonNegativeInteger(value.media.id)
-            || (value.media.type !== 'ANIME' && value.media.type !== 'MANGA') || !isObject(value.media.title)
+            || (value.media.type !== 'ANIME' && value.media.type !== 'MANGA')
+            || !nullableString(value.media.siteUrl)
+            || (value.media.siteUrl !== null && !isAniListUrl(value.media.siteUrl))
+            || !isObject(value.media.title)
             || !nullableString(value.media.title.english) || !nullableString(value.media.title.romaji)) {
             throw new Error('AniList returned an invalid response');
         }
         media = {
             id: value.media.id,
             type: value.media.type,
+            siteUrl: value.media.siteUrl,
             title: { english: value.media.title.english, romaji: value.media.title.romaji },
         };
     }

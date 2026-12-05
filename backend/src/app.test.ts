@@ -66,6 +66,10 @@ function makeTestApp() {
             getProfileStatistics: async () => ok({ connected: false, username: null, siteUrl: null, statistics: [] }),
             listFeedActivities: async () => ok({ items: [], hasMore: false }),
         },
+        tasksService: {
+            getScheduledTaskState: async () => ok({ schedules: [] }),
+            triggerScheduleNow: async () => ok({} as never),
+        },
         filesService: {
             uploadFile: async () => ok({} as never),
             getFile: async () => ok({} as never),

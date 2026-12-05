@@ -41,7 +41,7 @@ describe('AniListService', () => {
         await database.db.insert(anilistActivity).values({
             id: 'anilist:42:9', userId: 'user-1', anilistUserId: 42, anilistActivityId: 9,
             activityType: 'ListActivity', occurredAt: new Date(linkedAt.getTime() + 1_000), siteUrl: null,
-            mediaId: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: 'completed', progress: null,
+            mediaId: null, mediaSiteUrl: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: 'completed', progress: null,
             createdAt: linkedAt,
         });
 
@@ -56,7 +56,7 @@ describe('AniListService', () => {
         await database.db.insert(anilistActivity).values({
             id: 'anilist:42:9', userId: 'user-1', anilistUserId: 42, anilistActivityId: 9,
             activityType: 'ListActivity', occurredAt: linkedAt, siteUrl: null,
-            mediaId: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
+            mediaId: null, mediaSiteUrl: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
             createdAt: linkedAt,
         });
 
@@ -80,7 +80,7 @@ describe('AniListService', () => {
         await database.db.insert(anilistActivity).values({
             id: 'anilist:42:9', userId: 'user-1', anilistUserId: 42, anilistActivityId: 9,
             activityType: 'ListActivity', occurredAt: linkedAt, siteUrl: null,
-            mediaId: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
+            mediaId: null, mediaSiteUrl: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
             createdAt: linkedAt,
         });
         await database.db.insert(anilistUserStatusStatistic).values({
@@ -109,7 +109,7 @@ describe('AniListService', () => {
                 siteUrl: `https://anilist.co/activity/${page}`,
                 status: 'completed',
                 progress: null,
-                media: { id: page + 10, type: 'ANIME' as const, title: { english: 'English', romaji: 'Romaji' } },
+                media: { id: page + 10, type: 'ANIME' as const, siteUrl: `https://anilist.co/anime/${page + 10}`, title: { english: 'English', romaji: 'Romaji' } },
             }],
             hasNextPage: page === 1,
         }));
@@ -123,6 +123,18 @@ describe('AniListService', () => {
         const [account] = await database.db.select().from(anilistAccount);
         expect(account?.activityWatermarkAt).toBe(Math.floor(linkedAt.getTime() / 1_000) + 20);
         expect(await database.db.select().from(anilistActivity)).toHaveLength(2);
+        expect(await database.db.select().from(anilistActivity)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ mediaSiteUrl: 'https://anilist.co/anime/11' }),
+            expect.objectContaining({ mediaSiteUrl: 'https://anilist.co/anime/12' }),
+        ]));
+        const feed = await service.listFeedActivities({ limit: 10 });
+        expect(feed).toMatchObject({ ok: true });
+        if (feed.ok) {
+            expect(feed.value.items[0]?.data).toMatchObject({
+                activityUrl: 'https://anilist.co/activity/2',
+                mediaUrl: 'https://anilist.co/anime/12',
+            });
+        }
         expect(await database.db.select().from(anilistUserStatusStatistic)).toMatchObject([{ count: 4, status: 'COMPLETED' }]);
         const events = broadcasts.mock.calls.map(([channels, event]) => ({ channels, event }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'activity-feed.changed', entityId: 'activity-feed' }) }));
@@ -135,7 +147,7 @@ describe('AniListService', () => {
         await database.db.insert(anilistActivity).values({
             id: 'anilist:42:before', userId: 'user-1', anilistUserId: 42, anilistActivityId: 7,
             activityType: 'ListActivity', occurredAt: beforeLink, siteUrl: null,
-            mediaId: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
+            mediaId: null, mediaSiteUrl: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
             createdAt: linkedAt,
         });
 
@@ -162,7 +174,7 @@ describe('AniListService', () => {
         await database.db.insert(anilistActivity).values({
             id: 'anilist:user-1:9', userId: 'user-1', anilistUserId: 42, anilistActivityId: 9,
             activityType: 'ListActivity', occurredAt: new Date(linkedAt.getTime() + 1_000), siteUrl: null,
-            mediaId: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
+            mediaId: null, mediaSiteUrl: null, mediaType: null, mediaTitleEnglish: null, mediaTitleRomaji: null, status: null, progress: null,
             createdAt: linkedAt,
         });
         expect(await service.linkAccount('user-1', 'Other', true)).toMatchObject({ ok: true });

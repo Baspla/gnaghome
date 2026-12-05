@@ -14,6 +14,7 @@
     import Smile from "@lucide/svelte/icons/smile";
     import TrendingUp from "@lucide/svelte/icons/trending-up";
     import Link from "@lucide/svelte/icons/link";
+    import ListChecks from "@lucide/svelte/icons/list-checks";
     import { api } from "$lib/api";
     import Button from '$lib/components/Button.svelte';
     import EmojiPicker from '$lib/components/EmojiPicker.svelte';
@@ -23,6 +24,7 @@
     import CallItPreferences from "$lib/components/callit/CallItPreferences.svelte";
     import CallItAdminSettings from "$lib/components/callit/CallItAdminSettings.svelte";
     import AniListIntegrationSettings from "./AniListIntegrationSettings.svelte";
+    import ScheduledTasksSettings from "./ScheduledTasksSettings.svelte";
     import { getCustomEmojis, refreshCustomEmojis } from "$lib/custom-emoji-catalog.svelte";
 
     const user = $derived(page.data.user ?? null);
@@ -35,7 +37,7 @@
         { id: "integrations", label: "Integrationen", icon: Link },
     ];
     type AdminUser = { id: string; name: string; email: string; image: string | null };
-    type AdminSection = "users" | "custom-emojis" | "callit";
+    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks";
     let activeSection = $state<SettingsSection | AdminSection>("profile");
     let adminUsers = $state<AdminUser[]>([]);
     let adminUsersLoading = $state(false);
@@ -256,6 +258,19 @@
                     <TrendingUp class="h-4 w-4" />
                     Call it
                 </Button>
+                <Button
+                    variant="unstyled"
+                    type="button"
+                    aria-pressed={activeSection === "scheduled-tasks"}
+                    class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors
+                        {activeSection === "scheduled-tasks"
+                            ? 'bg-primary-500 text-primary-contrast-500'
+                            : 'hover:bg-surface-100 hover:text-surface-contrast-100'}"
+                    onclick={() => selectSection("scheduled-tasks")}
+                >
+                    <ListChecks class="h-4 w-4" />
+                    Geplante Aufgaben
+                </Button>
             </div>
         {/if}
     </nav>
@@ -374,6 +389,8 @@
             </div>
         {:else if activeSection === "callit"}
             <CallItAdminSettings />
+        {:else if activeSection === "scheduled-tasks"}
+            <ScheduledTasksSettings />
         {:else if activeSection === "custom-emojis"}
             <section aria-labelledby="admin-custom-emojis-heading" class="flex flex-col gap-4">
                 <div>
