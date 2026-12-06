@@ -76,9 +76,7 @@ export function buildAniListWebhookPayloads(activities: readonly AniListFeedItem
         const status = activity.data.status ?? '';
         const progress = activity.data.progress ?? '';
         const actor = activity.actor.name;
-        const watchedEpisode = activity.data.mediaType === 'ANIME' && Boolean(progress);
-        const watchedProgress = [status, progress].filter(Boolean).join(' ');
-        const mediaText = watchedEpisode ? `${watchedProgress} of ${title}` : title;
+        const mediaText = progress ? `${[status, progress].filter(Boolean).join(' ')} of ${title}` : title;
         return `• ${actor.replace(/[\r\n]/g, ' ')} ${mediaText.replace(/[\r\n]/g, ' ')}`;
     });
 

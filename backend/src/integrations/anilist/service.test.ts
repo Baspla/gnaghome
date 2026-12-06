@@ -38,6 +38,22 @@ function feedItem(overrides: Partial<AniListFeedItem> = {}): AniListFeedItem {
 }
 
 describe('AniList webhook payload formatting', () => {
+    it('includes manga chapter progress in the webhook activity line', () => {
+        const payloads = buildAniListWebhookPayloads([feedItem({
+            actor: { id: 'user-1', name: 'Kevin Binder', image: null },
+            data: {
+                ...feedItem().data,
+                status: 'read',
+                progress: 'chapter 41',
+                mediaType: 'MANGA',
+                titleEnglish: 'Isekai Saikouhou no Guild Rider: Guild Saijaku no Boku Dakedo, Zenin no Ai ga Omokute Guild wo Yameraremasen.',
+            },
+        })]);
+        const description = payloads[0]?.embeds?.[0]?.description ?? '';
+
+        expect(description).toContain('• Kevin Binder read chapter 41 of Isekai Saikouhou no Guild Rider: Guild Saijaku no Boku Dakedo, Zenin no Ai ga O…');
+    });
+
     it('ellipsizes long media titles without truncating status or episode progress', () => {
         const payloads = buildAniListWebhookPayloads([feedItem({
             data: {
@@ -219,11 +235,10 @@ describe('AniListService', () => {
         expect(webhookTrigger.mock.calls[0]?.[1]).toMatchObject({ embeds: [{ title: 'Neue AniList-Aktivitäten' }] });
         const webhookDescription = JSON.stringify(webhookTrigger.mock.calls[0]?.[1]);
         expect(webhookDescription).toContain('Gnaghome User watched episode 17 - 19 of WITCH WATCH');
-        expect(webhookDescription).toContain('Gnaghome User Manga Title');
+        expect(webhookDescription).toContain('Gnaghome User completed 3 of Manga Title');
         expect(webhookDescription).toContain('Second User watched episode 17 - 19 of WITCH WATCH');
-        expect(webhookDescription).toContain('Second User Manga Title');
+        expect(webhookDescription).toContain('Second User completed 3 of Manga Title');
         expect(webhookDescription).not.toContain('– WITCH WATCH');
-        expect(webhookDescription).not.toContain('completed');
         const events = broadcasts.mock.calls.map(([channels, event]) => ({ channels, event }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'activity-feed.changed', entityId: 'activity-feed' }) }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'anilist.user-stats.changed', entityId: 'user-1' }) }));
