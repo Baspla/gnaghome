@@ -12,7 +12,7 @@
             : "Vorhersage",
     );
     let possessive = $derived(
-        predictionOwner && /[sßzx]$/i.test(predictionOwner.name.trim()) ? "'" : "s",
+        predictionOwner && /[sßzx]$/i.test(predictionOwner.name.trim()) ? "' " : "s ",
     );
 </script>
 
@@ -22,7 +22,7 @@
         name={predictionOwner.name}
         image={predictionOwner.image}
         class="font-semibold text-surface-950-50"
-    />{possessive}<span> {noun} auf </span>
+    />{possessive}<span>{noun} auf </span>
 {:else}
     <span>Die {noun} auf</span>
 {/if}
