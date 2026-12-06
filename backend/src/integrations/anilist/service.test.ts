@@ -38,31 +38,47 @@ function feedItem(overrides: Partial<AniListFeedItem> = {}): AniListFeedItem {
 }
 
 describe('AniList webhook payload formatting', () => {
+    it('uses the AniList username instead of the local feed actor name', () => {
+        const payloads = buildAniListWebhookPayloads([{
+            activity: feedItem({ actor: { id: 'user-1', name: 'Local User', image: null } }),
+            anilistUsername: 'AniListUser',
+        }]);
+
+        expect(payloads[0]?.embeds?.[0]?.description).toContain('• AniListUser watched episode 17 - 19 of WITCH WATCH');
+        expect(payloads[0]?.embeds?.[0]?.description).not.toContain('Local User');
+    });
+
     it('includes manga chapter progress in the webhook activity line', () => {
-        const payloads = buildAniListWebhookPayloads([feedItem({
-            actor: { id: 'user-1', name: 'Kevin Binder', image: null },
-            data: {
-                ...feedItem().data,
-                status: 'read',
-                progress: 'chapter 41',
-                mediaType: 'MANGA',
-                titleEnglish: 'Isekai Saikouhou no Guild Rider: Guild Saijaku no Boku Dakedo, Zenin no Ai ga Omokute Guild wo Yameraremasen.',
-            },
-        })]);
+        const payloads = buildAniListWebhookPayloads([{
+            activity: feedItem({
+                actor: { id: 'user-1', name: 'Kevin Binder', image: null },
+                data: {
+                    ...feedItem().data,
+                    status: 'read',
+                    progress: 'chapter 41',
+                    mediaType: 'MANGA',
+                    titleEnglish: 'Isekai Saikouhou no Guild Rider: Guild Saijaku no Boku Dakedo, Zenin no Ai ga Omokute Guild wo Yameraremasen.',
+                },
+            }),
+            anilistUsername: 'AniListUser',
+        }]);
         const description = payloads[0]?.embeds?.[0]?.description ?? '';
 
-        expect(description).toContain('• Kevin Binder read chapter 41 of Isekai Saikouhou no Guild Rider: Guild Saijaku no Boku Dakedo, Zenin no Ai ga O…');
+        expect(description).toContain('• AniListUser read chapter 41 of Isekai Saikouhou no Guild Rider: Guild Saijaku no Boku Dakedo, Zenin no Ai ga O…');
     });
 
     it('ellipsizes long media titles without truncating status or episode progress', () => {
-        const payloads = buildAniListWebhookPayloads([feedItem({
-            data: {
-                ...feedItem().data,
-                titleEnglish: 'W'.repeat(100),
-                status: 'watched recently',
-                progress: 'episode 17 - 19',
-            },
-        })]);
+        const payloads = buildAniListWebhookPayloads([{
+            activity: feedItem({
+                data: {
+                    ...feedItem().data,
+                    titleEnglish: 'W'.repeat(100),
+                    status: 'watched recently',
+                    progress: 'episode 17 - 19',
+                },
+            }),
+            anilistUsername: 'AniListUser',
+        }]);
         const description = payloads[0]?.embeds?.[0]?.description ?? '';
 
         expect(description).toContain(`watched recently episode 17 - 19 of ${'W'.repeat(79)}…`);
@@ -71,14 +87,17 @@ describe('AniList webhook payload formatting', () => {
 
     it('splits full activity lines into multiple webhook messages instead of clipping them', () => {
         const progress = 'episode 17 - 19 '.repeat(300).trim();
-        const activities = [1, 2, 3].map((activityId) => feedItem({
-            id: `activity-${activityId}`,
-            data: { ...feedItem().data, activityId, progress },
+        const activities = [1, 2, 3].map((activityId) => ({
+            activity: feedItem({
+                id: `activity-${activityId}`,
+                data: { ...feedItem().data, activityId, progress },
+            }),
+            anilistUsername: 'AniListUser',
         }));
 
         const payloads = buildAniListWebhookPayloads(activities);
         const descriptions = payloads.map((payload) => payload.embeds?.[0]?.description ?? '');
-        const expectedLines = activities.map((activity) => `• ${activity.actor.name} ${activity.data.status} ${activity.data.progress} of ${activity.data.titleEnglish}`);
+        const expectedLines = activities.map(({ activity, anilistUsername }) => `• ${anilistUsername} ${activity.data.status} ${activity.data.progress} of ${activity.data.titleEnglish}`);
 
         expect(payloads.length).toBeGreaterThan(1);
         const normalizeSpacing = (value: string) => value.replace(/\s+/g, ' ').trim();
@@ -90,7 +109,7 @@ describe('AniList webhook payload formatting', () => {
 function provider(overrides: Partial<AniListProvider> = {}): AniListProvider {
     return {
         lookupUser: async (username) => ({ id: username === 'Other' ? 84 : 42, name: username, siteUrl: `https://anilist.co/user/${username}` }),
-        getUserById: async (id) => ({ id, name: 'Current', siteUrl: `https://anilist.co/user/${id}` }),
+        getUserById: async (id) => ({ id, name: id === 84 ? 'Other' : 'Alice', siteUrl: `https://anilist.co/user/${id}` }),
         getActivityPage: async () => ({ activities: [], hasNextPage: false }),
         getStatistics: async () => [],
         ...overrides,
@@ -234,10 +253,12 @@ describe('AniListService', () => {
         expect(webhookTrigger.mock.calls[0]?.[0]).toBe('anilist.activity-update');
         expect(webhookTrigger.mock.calls[0]?.[1]).toMatchObject({ embeds: [{ title: 'Neue AniList-Aktivitäten' }] });
         const webhookDescription = JSON.stringify(webhookTrigger.mock.calls[0]?.[1]);
-        expect(webhookDescription).toContain('Gnaghome User watched episode 17 - 19 of WITCH WATCH');
-        expect(webhookDescription).toContain('Gnaghome User completed 3 of Manga Title');
-        expect(webhookDescription).toContain('Second User watched episode 17 - 19 of WITCH WATCH');
-        expect(webhookDescription).toContain('Second User completed 3 of Manga Title');
+        expect(webhookDescription).toContain('Alice watched episode 17 - 19 of WITCH WATCH');
+        expect(webhookDescription).toContain('Alice completed 3 of Manga Title');
+        expect(webhookDescription).toContain('Other watched episode 17 - 19 of WITCH WATCH');
+        expect(webhookDescription).toContain('Other completed 3 of Manga Title');
+        expect(webhookDescription).not.toContain('Gnaghome User');
+        expect(webhookDescription).not.toContain('Second User');
         expect(webhookDescription).not.toContain('– WITCH WATCH');
         const events = broadcasts.mock.calls.map(([channels, event]) => ({ channels, event }));
         expect(events).toContainEqual(expect.objectContaining({ channels: ['public'], event: expect.objectContaining({ type: 'activity-feed.changed', entityId: 'activity-feed' }) }));

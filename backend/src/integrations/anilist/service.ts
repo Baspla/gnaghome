@@ -47,6 +47,7 @@ export type AniListFeedItem = {
     };
     occurredAt: string;
 };
+type AniListWebhookActivity = { activity: AniListFeedItem; anilistUsername: string };
 export type AniListFeedPage = { items: AniListFeedItem[]; hasMore: boolean };
 export type AniListProfileStatistics = {
     connected: boolean;
@@ -68,14 +69,14 @@ function ellipsizeMediaTitle(title: string): string {
     return `${characters.slice(0, MAX_WEBHOOK_TITLE_LENGTH - 1).join('')}…`;
 }
 
-export function buildAniListWebhookPayloads(activities: readonly AniListFeedItem[]): DiscordWebhookPayload[] {
+export function buildAniListWebhookPayloads(activities: readonly AniListWebhookActivity[]): DiscordWebhookPayload[] {
     if (activities.length === 0) return [];
 
-    const lines = activities.map((activity) => {
+    const lines = activities.map(({ activity, anilistUsername }) => {
         const title = ellipsizeMediaTitle(activity.data.titleEnglish ?? activity.data.titleRomaji ?? 'Unbekannt');
         const status = activity.data.status ?? '';
         const progress = activity.data.progress ?? '';
-        const actor = activity.actor.name;
+        const actor = anilistUsername;
         const mediaText = progress ? `${[status, progress].filter(Boolean).join(' ')} of ${title}` : title;
         return `• ${actor.replace(/[\r\n]/g, ' ')} ${mediaText.replace(/[\r\n]/g, ' ')}`;
     });
@@ -376,7 +377,7 @@ export class AniListService {
         let accountsSynced = 0;
         let activitiesAdded = 0;
         let failedAccounts = 0;
-        const addedActivities: AniListFeedItem[] = [];
+        const addedActivities: AniListWebhookActivity[] = [];
         try {
             const cleanup = await this.cleanupExpiredCache(this.clock());
             if (!cleanup.ok) return err(cleanup.error);
@@ -440,7 +441,7 @@ export class AniListService {
         anilistUserId: number,
         activityStartAt: Date,
         watermark: number | null,
-        onActivitiesInserted: (activities: AniListFeedItem[]) => void,
+        onActivitiesInserted: (activities: AniListWebhookActivity[]) => void,
     ): Promise<{ activitiesAdded: number }> {
         const now = this.clock();
         const currentUser = await this.provider.getUserById(anilistUserId);
@@ -504,7 +505,10 @@ export class AniListService {
         if (owner && newActivityIds.length > 0) {
             const newActivities = newActivityIds.flatMap((id) => {
                 const row = activityById.get(id);
-                return row ? [this.toFeedItem(row as AniListActivityRecord, owner)] : [];
+                return row ? [{
+                    activity: this.toFeedItem(row as AniListActivityRecord, owner),
+                    anilistUsername: currentUser.name,
+                }] : [];
             });
             onActivitiesInserted(newActivities);
             await this.publishFeedChanged();
@@ -524,7 +528,7 @@ export class AniListService {
         return { activitiesAdded: newActivityIds.length };
     }
 
-    private async sendActivityWebhook(activities: AniListFeedItem[]): Promise<void> {
+    private async sendActivityWebhook(activities: AniListWebhookActivity[]): Promise<void> {
         if (!this.webhooks || activities.length === 0) return;
         for (const payload of buildAniListWebhookPayloads(activities)) {
             const result = await this.webhooks.trigger('anilist.activity-update', payload);
