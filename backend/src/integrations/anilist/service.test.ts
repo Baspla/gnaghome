@@ -48,6 +48,17 @@ describe('AniList webhook payload formatting', () => {
         expect(payloads[0]?.embeds?.[0]?.description).not.toContain('Local User');
     });
 
+    it('includes the status when AniList provides no progress', () => {
+        const payloads = buildAniListWebhookPayloads([{
+            activity: feedItem({
+                data: { ...feedItem().data, status: 'plans to watch', progress: null },
+            }),
+            anilistUsername: 'AniListUser',
+        }]);
+
+        expect(payloads[0]?.embeds?.[0]?.description).toContain('• AniListUser plans to watch WITCH WATCH');
+    });
+
     it('includes manga chapter progress in the webhook activity line', () => {
         const payloads = buildAniListWebhookPayloads([{
             activity: feedItem({

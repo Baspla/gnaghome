@@ -77,7 +77,9 @@ export function buildAniListWebhookPayloads(activities: readonly AniListWebhookA
         const status = activity.data.status ?? '';
         const progress = activity.data.progress ?? '';
         const actor = anilistUsername;
-        const mediaText = progress ? `${[status, progress].filter(Boolean).join(' ')} of ${title}` : title;
+        const mediaText = progress
+            ? `${[status, progress].filter(Boolean).join(' ')} of ${title}`
+            : [status, title].filter(Boolean).join(' ');
         return `• ${actor.replace(/[\r\n]/g, ' ')} ${mediaText.replace(/[\r\n]/g, ' ')}`;
     });
 
