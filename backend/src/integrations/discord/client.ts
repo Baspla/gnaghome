@@ -1,7 +1,7 @@
 import { Client, GatewayIntentBits, ActivityType, type Guild } from 'discord.js';
 import type { DiscordBotGateway, DiscordGuildSnapshot, DiscordMemberSnapshot } from './service';
 
-/** Live Discord gateway adapter. Presence and voice state intents are required for gnagstats-compatible collection. */
+/** Live Discord gateway adapter. Presence and voice state intents are required for activity collection. */
 export class DiscordClient implements DiscordBotGateway {
     private readonly client = new Client({ intents: [
         GatewayIntentBits.Guilds,

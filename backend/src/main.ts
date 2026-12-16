@@ -19,17 +19,10 @@ import { registerAniListTasks, setupAniListTasks } from './integrations/anilist/
 import { registerSteamTasks, setupSteamTasks } from './integrations/steam/tasks';
 import { DiscordClient } from './integrations/discord/client';
 import { registerDiscordTasks, setupDiscordTasks } from './integrations/discord/tasks';
-import { runGnagstatsImport } from './platform/external-user-activity/gnagstats-import';
 
 const logger = createLogger('app');
 warnIfUsingInMemoryDatabase(env.DATABASE_URL, process.env.NODE_ENV);
 const database = await createDatabase(env.DATABASE_URL, `${import.meta.dir}/../drizzle`);
-if (env.GNAGSTATS_IMPORT_ENABLED && env.GNAGSTATS_IMPORT_DB && env.GNAGSTATS_MAPPING_PATH) {
-    void runGnagstatsImport(database.db, env.GNAGSTATS_IMPORT_DB, env.GNAGSTATS_MAPPING_PATH).then(
-        (report) => logger.info('gnagstats historical import finished', report),
-        (error) => logger.error('gnagstats historical import failed', { error: String(error) }),
-    );
-}
 const broadcast = createBroadcastPublisher(
     createCentrifugoPublisher(env.CENTRIFUGO_URL, env.CENTRIFUGO_API_KEY),
 );

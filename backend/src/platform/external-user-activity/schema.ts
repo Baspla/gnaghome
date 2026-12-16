@@ -34,7 +34,7 @@ export const externalActivityCycleStatus = sqliteTable('external_activity_cycle_
     detail: text('detail'),
 }, (table) => [uniqueIndex('external_activity_cycle_status_uidx').on(table.provider, table.sourceAccountId, table.cycleAt)]);
 
-/** Durable progress and outcome report for the opt-in gnagstats history import. */
+/** Retained to preserve progress records from the removed gnagstats history importer. */
 export const gnagstatsImportJob = sqliteTable('gnagstats_import_job', {
     id: text('id').primaryKey(),
     fingerprint: text('fingerprint').notNull().unique(),

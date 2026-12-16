@@ -30,11 +30,21 @@ describe('ExternalUserActivityService', () => {
     });
     afterEach(() => client.close());
 
+    it('records live cycle status and provider identity even with obsolete import options', async () => {
+        const input = {
+            provider: 'steam', sourceAccountId: 'account-1', observedAt: new Date(300_000), status: 'complete' as const,
+            snapshots: [{ kind: 'game' as const, externalId: 'game-1', data: { name: 'Game' } }],
+            preserveCycleStatus: true, legacyRowId: 'old-row', importSource: 'gnagstats',
+        };
+        await service.ingestCycle(input);
+        expect(client.query('SELECT status FROM external_activity_cycle_status').get()).toEqual({ status: 'complete' });
+        expect(client.query('SELECT external_id, provenance FROM external_activity_snapshot').get()).toEqual({ external_id: 'game-1', provenance: null });
+    });
+
     it('stores typed values and is idempotent while refreshing cycle status', async () => {
         const observedAt = new Date('2026-04-03T10:14:59.999Z');
         const input = {
             provider: 'discord', sourceAccountId: 'account-1', observedAt, status: 'partial' as const,
-            importSource: 'legacy-import',
             snapshots: [
                 { kind: 'voice' as const, externalId: 'voice-1', startedAt: 123, endedAt: 456,
                     data: { channelId: 'vc-1', state: 'active' as const, flags: 7 } },
@@ -45,18 +55,10 @@ describe('ExternalUserActivityService', () => {
         expect(await service.ingestCycle(input)).toMatchObject({ inserted: 0, received: 2 });
         const rows = client.query('SELECT * FROM external_activity_snapshot ORDER BY kind').all() as Record<string, unknown>[];
         expect(rows).toHaveLength(2);
-        expect(rows[0]).toMatchObject({ kind: 'channel', tracked_count: 9, provenance: 'legacy-import' });
+        expect(rows[0]).toMatchObject({ kind: 'channel', tracked_count: 9, provenance: null });
         expect(rows[1]).toMatchObject({ kind: 'voice', started_at: 123, ended_at: 456, voice_flags: 7 });
         await service.ingestCycle({ ...input, status: 'complete' });
         expect(client.query('SELECT status FROM external_activity_cycle_status').get()).toEqual({ status: 'complete' });
-    });
-
-    it('preserves distinct legacy rows with identical external identities', async () => {
-        const base = { provider: 'steam', sourceAccountId: 'user-1', observedAt: new Date(300_000), status: 'complete' as const,
-            snapshots: [{ kind: 'game' as const, externalId: 'legacy-game', data: { name: 'Game' } }] };
-        await service.ingestCycle({ ...base, legacyRowId: 'row-a' });
-        await service.ingestCycle({ ...base, legacyRowId: 'row-b' });
-        expect(client.query('SELECT COUNT(*) AS count FROM external_activity_snapshot').get()).toEqual({ count: 2 });
     });
 
     it('uses the five minute canonical cycle and rejects invalid timestamps', () => {

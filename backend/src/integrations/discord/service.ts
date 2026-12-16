@@ -85,7 +85,7 @@ export class DiscordService {
         }
     }
 
-    /** Collect one gnagstats-compatible five-minute observation through the shared activity platform contract. */
+    /** Collect one five-minute observation through the shared activity platform contract. */
     async collectCycle(gateway: DiscordBotGateway, activity: Pick<ExternalUserActivityService, 'ingestCycle'>, guildIds: readonly string[], scheduledFor: Date | null = null): Promise<Result<{ accounts: number; snapshots: number }, InternalError>> {
         const observedAt = this.clock();
         const cycleAt = scheduledFor?.getTime() ?? observedAt.getTime();
