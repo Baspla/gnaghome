@@ -61,6 +61,7 @@ describe('PlatformEventSchema', () => {
             'callit.preferences.changed',
             'expenses.changed',
             'anilist.settings.changed',
+            'steam.settings.changed',
             'anilist.user-stats.changed',
             'webhooks.changed',
         ] as const;

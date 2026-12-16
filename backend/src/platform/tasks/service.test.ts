@@ -43,6 +43,20 @@ describe('TasksService', () => {
         ]);
     });
 
+    it('passes the original scheduled time to retries', async () => {
+        const scheduledTimes: Array<Date | null> = [];
+        service.registerWorker('test.collect', async (_payload, context) => {
+            scheduledTimes.push(context.scheduledFor);
+            if (scheduledTimes.length === 1) throw new Error('retry');
+        });
+        unwrap(await service.scheduleTask('collect', 'test.collect', { value: 'x' }, '*/5 * * * *'));
+        now = new Date('2026-01-01T00:05:00Z');
+        await service.runOnce();
+        now = new Date('2026-01-01T00:06:00Z');
+        await service.runOnce();
+        expect(scheduledTimes).toEqual([new Date('2026-01-01T00:05:00Z'), new Date('2026-01-01T00:05:00Z')]);
+    });
+
     it('supports stable caller-supplied task IDs for idempotent scheduled work', async () => {
         const first = await service.enqueueTask('test.collect', { value: 'once' }, { id: 'stable-delivery-id', runAt: new Date('2026-01-01T10:00:00.000Z') });
         const retry = await service.enqueueTask('test.collect', { value: 'duplicate' }, { id: 'stable-delivery-id', runAt: new Date('2026-01-01T10:00:00.000Z') });

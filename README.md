@@ -29,4 +29,14 @@ Diese Datei sollte up-to-date mit meinem aktuellen Deployment sein, spezifische 
 Deployment environment variables use the `GNAGHOME_` prefix (and `PUBLIC_GNAGHOME_` for frontend variables). Update existing deployment environment files when upgrading; the previous prefix is no longer read. The Compose configuration retains the existing Docker data volume while changing the project's name.
 
 ## LLM-Nutzung
-Beim erstellen des Codes wurde ein LLM (Deepseek V4) genutzt, das mich bei der Eintwicklung unterstützt hat.
+Beim erstellen des Codes wurden LLMs (Deepseek V4,Deepseek V4.1-Flash, OpenAI-Terra, OpenAI-Luna 6, ect.) genutzt, die mich bei der Eintwicklung unterstützt haben.
+
+### External activity collection
+
+Configure `GNAGHOME_STEAM_API_KEY` for Steam. For Discord, configure `GNAGHOME_DISCORD_BOT_TOKEN` and comma-separated `GNAGHOME_DISCORD_GUILD_IDS`
+
+To import gnagstats history, stop the old collector and make a consistent SQLite backup (including any WAL contents). Mount the backup and a JSON mapping file read-only into the backend container. The mapping format is `{"people":[{"id":"GNAGHOME_USER_ID","steamId":"STEAM_ID","discordId":"DISCORD_ID"}]}`; provider IDs may be omitted. Set `GNAGHOME_GNAGSTATS_IMPORT_ENABLED=true`, `GNAGHOME_GNAGSTATS_IMPORT_DB` to the mounted database path, and `GNAGHOME_GNAGSTATS_MAPPING_PATH` to the mounted mapping path. The import runs at startup, records progress in `gnagstats_import_job`, and logs its report. Unmapped user rows are counted and skipped; update the mapping and restart to import them. Disable the import and remove the mounts after checking the report. Keep the original backup. Do not mount a database that is still being written to.
+
+### Lokale Entwicklung
+
+`bun run dev` benötigt Bun 1.4 oder neuer und ein laufendes Docker. Der Befehl startet den vorhandenen Centrifugo-Container `gnagchat_centrifugo`, falls er gestoppt ist, und führt Backend und Frontend parallel aus. Mit `GNAGHOME_CENTRIFUGO_CONTAINER` kann ein anderer bereits konfigurierter Containername gewählt werden. Der Container muss vorab existieren und zu den Centrifugo-Einstellungen des Backends passen.

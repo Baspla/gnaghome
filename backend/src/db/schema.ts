@@ -12,3 +12,6 @@ export * from '../apps/crewnow/schema';
 export * from '../apps/callit/schema';
 export * from '../apps/expenses/schema';
 export * from '../integrations/anilist/schema';
+export * from '../integrations/steam/schema';
+export * from '../integrations/discord/schema';
+export * from '../platform/external-user-activity/schema';

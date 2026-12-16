@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { DatabaseOverviewService } from './platform/database/service';
 import { createDatabase } from './db/connection';
 import { createServices } from './services';
 import { createRealtimeModule } from './platform/realtime';
@@ -15,10 +16,20 @@ import { NOTIFICATION_TOPICS } from './platform/notifications/catalog';
 import { registerDailyCrewNowReminder, setupDailyCrewNowReminder } from './platform/notifications/reminder';
 import { registerCallItTasks, scheduleCallItSync, setupCallItSync } from './apps/callit/tasks';
 import { registerAniListTasks, setupAniListTasks } from './integrations/anilist/tasks';
+import { registerSteamTasks, setupSteamTasks } from './integrations/steam/tasks';
+import { DiscordClient } from './integrations/discord/client';
+import { registerDiscordTasks, setupDiscordTasks } from './integrations/discord/tasks';
+import { runGnagstatsImport } from './platform/external-user-activity/gnagstats-import';
 
 const logger = createLogger('app');
 warnIfUsingInMemoryDatabase(env.DATABASE_URL, process.env.NODE_ENV);
 const database = await createDatabase(env.DATABASE_URL, `${import.meta.dir}/../drizzle`);
+if (env.GNAGSTATS_IMPORT_ENABLED && env.GNAGSTATS_IMPORT_DB && env.GNAGSTATS_MAPPING_PATH) {
+    void runGnagstatsImport(database.db, env.GNAGSTATS_IMPORT_DB, env.GNAGSTATS_MAPPING_PATH).then(
+        (report) => logger.info('gnagstats historical import finished', report),
+        (error) => logger.error('gnagstats historical import failed', { error: String(error) }),
+    );
+}
 const broadcast = createBroadcastPublisher(
     createCentrifugoPublisher(env.CENTRIFUGO_URL, env.CENTRIFUGO_API_KEY),
 );
@@ -26,7 +37,7 @@ const services = createServices(database.db, broadcast, env.FILES_DIRECTORY, {
     publicKey: env.VAPID_PUBLIC_KEY,
     privateKey: env.VAPID_PRIVATE_KEY,
     subject: env.VAPID_SUBJECT,
-}, env.HOSTNAME);
+}, env.HOSTNAME, env.STEAM_API_KEY);
 const {
     users: userService,
     activityFeed: activityFeedService,
@@ -42,8 +53,17 @@ const {
     notifications: notificationsService,
     reactions: reactionsService,
     anilist: aniListService,
+    steam: steamService,
     webhooks: webhooksService,
 } = services;
+const discordClient = env.DISCORD_BOT_TOKEN ? new DiscordClient() : null;
+if (discordClient && env.DISCORD_GUILD_IDS.length > 0) {
+    void discordClient.start(env.DISCORD_BOT_TOKEN!).catch((error) => logger.warn('Discord bot startup failed; retry scheduled', { error: String(error) }));
+    registerDiscordTasks(tasksService, services.discord, discordClient, services.externalUserActivity, env.DISCORD_GUILD_IDS);
+    await setupDiscordTasks(tasksService);
+} else if (env.DISCORD_BOT_TOKEN || env.DISCORD_GUILD_IDS.length > 0) {
+    throw new Error('Set both GNAGHOME_DISCORD_BOT_TOKEN and GNAGHOME_DISCORD_GUILD_IDS to enable Discord collection.');
+}
 const registeredTopics = await notificationsService.registerTopics(NOTIFICATION_TOPICS);
 if (!registeredTopics.ok) logger.error('notification topics failed to register', { error: registeredTopics.error.message });
 registerDailyCrewNowReminder(tasksService, database.db, notificationsService, () => crewNowService.triggerDailyReminderWebhook());
@@ -52,6 +72,8 @@ registerCallItTasks(tasksService, callItService);
 await setupCallItSync(tasksService, callItService);
 registerAniListTasks(tasksService, aniListService);
 await setupAniListTasks(tasksService);
+registerSteamTasks(tasksService, services.steam);
+await setupSteamTasks(tasksService);
 const initialFileCleanup = filesService.cleanupExpiredUploads();
 void initialFileCleanup.then((result) => {
     if (result.ok) {
@@ -102,6 +124,9 @@ const app = createApp({
     },
     notificationsService,
     anilistService: aniListService,
+    steamService: steamService,
+    discordService: services.discord,
+    databaseOverview: new DatabaseOverviewService(database.db),
     tasksService: tasksService,
     webhooksService,
     vapidPublicKey: env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : undefined,
@@ -128,6 +153,7 @@ const shutdown = async (signal: string) => {
     logger.info('shutdown signal received', { signal });
     clearInterval(fileCleanupTimer);
     await tasksService.stop();
+    await discordClient?.stop();
     database.close();
     process.exit(0);
 };

@@ -15,6 +15,9 @@ import { createCustomEmojiModule } from './platform/custom-emoji/module';
 import { createReactionsModule } from './platform/reactions/module';
 import { createExpenseModule } from './apps/expenses/module';
 import { createAniListModule } from './integrations/anilist/module';
+import { createSteamModule } from './integrations/steam/module';
+import { createDiscordModule } from './integrations/discord/module';
+import { createDatabaseOverviewModule } from './platform/database/module';
 import { createTasksModule } from './platform/tasks/module';
 import { createWebhooksModule } from './platform/webhooks/module';
 
@@ -51,6 +54,8 @@ type DiscussionTargetAuthorizer = import('./platform/discussions/module').Discus
 type NotificationsServiceDependency = Pick<import('./platform/notifications/service').NotificationsService, 'getSettings' | 'setPreference' | 'saveSubscription' | 'removeSubscription' | 'removeAllSubscriptions'>;
 type ReactionsServiceDependency = Pick<import('./platform/reactions/service').ReactionsService, 'getReactions' | 'toggleReaction' | 'getCounts'>;
 type AniListServiceDependency = Pick<import('./integrations/anilist/service').AniListService, 'getAccountSettings' | 'linkAccount' | 'unlinkAccount' | 'getProfileStatistics' | 'listFeedActivities'>;
+type SteamServiceDependency = Pick<import('./integrations/steam/service').SteamService, 'getSettings' | 'link' | 'unlink'>;
+type DiscordServiceDependency = Pick<import('./integrations/discord/service').DiscordService, 'getAccountSettings' | 'linkAccount' | 'unlinkAccount'>;
 type TasksServiceDependency = Pick<import('./platform/tasks/service').TasksService, 'getScheduledTaskState' | 'triggerScheduleNow'>;
 type WebhooksServiceDependency = Pick<import('./platform/webhooks/service').WebhooksService, 'getConfigurations' | 'updateConfiguration'>;
 
@@ -75,6 +80,9 @@ export type AppDependencies = {
     canViewReactionTarget: DiscussionTargetAuthorizer;
     notificationsService: NotificationsServiceDependency;
     anilistService: AniListServiceDependency;
+    steamService: SteamServiceDependency;
+    discordService: DiscordServiceDependency;
+    databaseOverview: Pick<import('./platform/database/service').DatabaseOverviewService, 'listTables'>;
     tasksService: TasksServiceDependency;
     webhooksService: WebhooksServiceDependency;
     vapidPublicKey?: string;
@@ -136,6 +144,9 @@ export function createApp(dependencies: AppDependencies) {
                         .use(createCallItModule(authMiddleware, dependencies.callitService, dependencies.callItPreferencesService, dependencies.rescheduleCallItSync))
                         .use(createExpenseModule(authMiddleware, dependencies.expenseService))
                         .use(createAniListModule(authMiddleware, dependencies.anilistService))
+                        .use(createSteamModule(authMiddleware, dependencies.steamService))
+                        .use(createDiscordModule(authMiddleware, dependencies.discordService))
+                        .use(createDatabaseOverviewModule(authMiddleware, dependencies.databaseOverview))
                         .use(createTasksModule(authMiddleware, dependencies.tasksService))
                         .use(createWebhooksModule(authMiddleware, dependencies.webhooksService))
                         .use(dependencies.realtimeModule(authMiddleware, dependencies.generateRealtimeToken))

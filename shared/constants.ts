@@ -10,6 +10,8 @@ export const Modules = {
     NOTIFICATIONS: 'notifications',
     CALL_IT: 'callit',
     ANILIST: 'anilist',
+    DISCORD: 'discord',
+    STEAM: 'steam',
     TASKS: 'tasks',
     WEBHOOKS: 'webhooks',
 } as const;

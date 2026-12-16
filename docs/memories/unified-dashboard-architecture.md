@@ -189,3 +189,8 @@ Apps can expose whichever views suit their use cases—for example activity, ser
 - What data should each integration retain, and what retention/deletion controls are expected?
 - Which app/platform actions and metadata belong in the audit log, what retention and integrity guarantees are needed, and how should sensitive data be excluded while ensuring only admins can read it?
 - If local media storage later becomes insufficient, what operational need justifies adding an S3-compatible storage adapter?
+### External user activity recording
+
+Steam and Discord are integration-owned collectors. The external user activity platform owns SQLite snapshots and per-provider cycle status, distinct from the social activity feed. Each scheduled five-minute occurrence supplies its persisted scheduled time as the common cycle key, while observations retain their actual collection time. Game, voice, and voice-channel snapshots retain provider identities and source-specific details. Account links are self-attested, local-user scoped, and stored by their integrations; disconnecting stops future collection without deleting recorded history. Discord channel snapshots include all members in counts and a separate linked-user count.
+
+The opt-in gnagstats importer reads a mounted SQLite copy and explicit local-user mapping, persists progress, and retains legacy provenance. Historical gaps do not prove inactivity. The raw snapshots are the starting contract for future Stats consumers; sessions, rollups, dashboards, and newsletter behavior are not implemented. See the README for deployment and import configuration.

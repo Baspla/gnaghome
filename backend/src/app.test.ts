@@ -66,6 +66,17 @@ function makeTestApp() {
             getProfileStatistics: async () => ok({ connected: false, username: null, siteUrl: null, statistics: [] }),
             listFeedActivities: async () => ok({ items: [], hasMore: false }),
         },
+        steamService: {
+            getSettings: async () => ({ connected: false, steamId: null, displayName: null }),
+            link: async () => ok({ connected: true, steamId: '7656119', displayName: 'Ada' }),
+            unlink: async () => ok(undefined),
+        },
+        discordService: {
+            getAccountSettings: async () => ok({ connected: false, discordId: null, displayName: null }),
+            linkAccount: async () => ok({ connected: true, discordId: '12345678901234567', displayName: null }),
+            unlinkAccount: async () => ok(undefined),
+        },
+        databaseOverview: { listTables: async () => ({ ok: true as const, value: { tables: [] } }) },
         tasksService: {
             getScheduledTaskState: async () => ok({ schedules: [] }),
             triggerScheduleNow: async () => ok({} as never),

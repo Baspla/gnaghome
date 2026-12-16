@@ -25,6 +25,9 @@
     import CallItPreferences from "$lib/components/callit/CallItPreferences.svelte";
     import CallItAdminSettings from "$lib/components/callit/CallItAdminSettings.svelte";
     import AniListIntegrationSettings from "./AniListIntegrationSettings.svelte";
+    import ExternalActivitySettings from "./ExternalActivitySettings.svelte";
+    import DatabaseSettings from "./DatabaseSettings.svelte";
+    import Database from "@lucide/svelte/icons/database";
     import ScheduledTasksSettings from "./ScheduledTasksSettings.svelte";
     import WebhookAdminSettings from "./WebhookAdminSettings.svelte";
     import { getCustomEmojis, refreshCustomEmojis } from "$lib/custom-emoji-catalog.svelte";
@@ -39,7 +42,7 @@
         { id: "integrations", label: "Integrationen", icon: Link },
     ];
     type AdminUser = { id: string; name: string; email: string; image: string | null };
-    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks" | "webhooks";
+    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks" | "webhooks" | "database";
     let activeSection = $state<SettingsSection | AdminSection>("profile");
     let adminUsers = $state<AdminUser[]>([]);
     let adminUsersLoading = $state(false);
@@ -273,6 +276,9 @@
                     <TrendingUp class="h-4 w-4" />
                     Call it
                 </Button>
+                <Button variant="unstyled" type="button" aria-pressed={activeSection === "database"}
+                    class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm {activeSection === 'database' ? 'bg-primary-500 text-primary-contrast-500' : 'hover:bg-surface-100 hover:text-surface-contrast-100'}"
+                    onclick={() => selectSection("database")}><Database class="h-4 w-4" />Datenbank</Button>
                 <Button
                     variant="unstyled"
                     type="button"
@@ -401,9 +407,12 @@
         {:else if activeSection === "integrations"}
             <div class="flex flex-col gap-8">
                 <AniListIntegrationSettings />
+                <ExternalActivitySettings />
             </div>
         {:else if activeSection === "callit"}
             <CallItAdminSettings />
+        {:else if activeSection === "database" && user?.isAdmin}
+            <DatabaseSettings />
         {:else if activeSection === "scheduled-tasks"}
             <ScheduledTasksSettings />
         {:else if activeSection === "webhooks"}

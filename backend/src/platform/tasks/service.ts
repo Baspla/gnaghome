@@ -25,7 +25,8 @@ type TaskPayload<Payloads extends TaskPayloadMap, TType extends string> = TType 
     ? Payloads[TType]
     : JsonPayload;
 
-export type TaskWorker<Payload> = (payload: Payload) => void | Promise<void>;
+export type TaskExecutionContext = { scheduledFor: Date | null };
+export type TaskWorker<Payload> = (payload: Payload, context: TaskExecutionContext) => void | Promise<void>;
 
 export type TaskState = {
     tasks: Array<Omit<TaskRecord, 'payload'>>;
@@ -72,7 +73,7 @@ function validIdentifier(value: unknown): value is string {
 }
 
 export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
-    private readonly workers = new Map<string, (payload: unknown) => void | Promise<void>>();
+    private readonly workers = new Map<string, (payload: unknown, context: TaskExecutionContext) => void | Promise<void>>();
     private readonly clock: () => Date;
     private readonly pollIntervalMs: number;
     private pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -93,7 +94,7 @@ export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
     ): void {
         if (!validIdentifier(taskType)) throw new Error('Task type must be a non-empty string of at most 128 characters');
         if (this.workers.has(taskType)) throw new Error(`A worker is already registered for task type "${taskType}"`);
-        this.workers.set(taskType, (payload) => worker(payload as TaskPayload<Payloads, TType>));
+        this.workers.set(taskType, (payload, context) => worker(payload as TaskPayload<Payloads, TType>, context));
     }
 
     async enqueueTask<TType extends TaskName<Payloads>>(
@@ -349,7 +350,7 @@ export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
                 if (!claimed) continue;
 
                 try {
-                    await worker(parsePayload(claimed.payload));
+                    await worker(parsePayload(claimed.payload), { scheduledFor: claimed.scheduledFor });
                     const completedAt = this.clock();
                     const [completed] = await this.db.update(task).set({
                         status: 'succeeded',

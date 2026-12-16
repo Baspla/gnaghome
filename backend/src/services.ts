@@ -19,6 +19,10 @@ import { AniListService } from './integrations/anilist/service';
 import { WebhooksService } from './platform/webhooks/service';
 import { CREWNOW_WEBHOOK_DEFINITIONS } from './apps/crewnow/webhooks';
 import { ANILIST_WEBHOOK_DEFINITIONS } from './integrations/anilist/webhooks';
+import { SteamService } from './integrations/steam/service';
+import { SteamClient } from './integrations/steam/client';
+import { ExternalUserActivityService } from './platform/external-user-activity';
+import { DiscordService } from './integrations/discord/service';
 
 export function createServices(
     db: AppDatabase,
@@ -26,6 +30,7 @@ export function createServices(
     filesDirectory = 'data/files',
     vapid: VapidConfig = {},
     publicHostname = 'http://localhost:5173',
+    steamApiKey = '',
 ) {
     const users = new UserService(db, broadcast);
     const activityFeed = new ActivityFeedService(db, broadcast);
@@ -40,6 +45,9 @@ export function createServices(
         broadcast,
     );
     const anilist = new AniListService(db, undefined, broadcast, undefined, webhooks);
+    const externalUserActivity = new ExternalUserActivityService(db);
+    const steam = new SteamService(db, new SteamClient(steamApiKey), externalUserActivity, broadcast);
+    const discord = new DiscordService(db, broadcast);
     const files = new FilesService(db, new LocalFileStorage(filesDirectory));
     const customEmoji = new CustomEmojiService(db, files, broadcast);
     let crewnow!: CrewNowService;
@@ -83,5 +91,5 @@ export function createServices(
         }
     });
 
-    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, tasks, notifications, webhooks };
+    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, steam, discord, externalUserActivity, tasks, notifications, webhooks };
 }
