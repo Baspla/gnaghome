@@ -58,8 +58,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The daemon pulls the BuildKit image before BuildKit's own mirror is available.
+      - name: Set up Docker registry mirror
+        uses: docker/setup-docker-action@v5
+        with:
+          daemon-config: |
+            {"registry-mirrors": ["https://mirror.gcr.io"]}
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
