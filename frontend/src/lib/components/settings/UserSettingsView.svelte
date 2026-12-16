@@ -348,7 +348,7 @@
                                 <p class="text-right text-xs text-surface-600-400">{profileBio.length}/300 Zeichen</p>
                             </div>
                         </div>
-                        <label class="flex flex-col gap-2 font-medium">Geburtsdatum<input type="date" class="input w-full" value={profileBirthday} oninput={(event) => { profileBirthday = event.currentTarget.value; }} /></label>
+                        <label class="flex flex-col gap-2 font-medium">Geburtsdatum<input type="date" class="input w-full" bind:value={profileBirthday} /></label>
                         <div class="flex items-center justify-between gap-4 rounded-lg border border-surface-300-700 p-3">
                             <div>
                                 <label for="profile-accent-color" class="font-medium">Akzentfarbe</label>
