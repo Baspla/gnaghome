@@ -24,7 +24,7 @@ import { createWebhooksModule } from './platform/webhooks/module';
 
 const logger = createLogger('app');
 
-type UserServiceDependency = Pick<import('./platform/users/service').UserService, 'getUserAsUser' | 'listUsers' | 'updateProfile' | 'updateBirthday'>;
+type UserServiceDependency = Pick<import('./platform/users/service').UserService, 'getUserAsUser' | 'listUsers' | 'updateProfile' | 'updateBirthday' | 'resolveOAuthAccountId'>;
 type ActivityFeedServiceDependency = Pick<import('./platform/activity-feed/service').ActivityFeedService, 'getFeed'>;
 type FilesServiceDependency = Pick<import('./platform/files/service').FilesService, 'uploadFile' | 'getFile'>;
 type CustomEmojiServiceDependency = Pick<import('./platform/custom-emoji/service').CustomEmojiService, 'getCatalog' | 'createEmoji' | 'deleteEmoji'>;

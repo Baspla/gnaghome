@@ -41,7 +41,7 @@
     }
 </script>
 <section class="flex flex-col gap-4" aria-labelledby="account-import-heading">
-    <div><h2 id="account-import-heading" class="text-lg font-semibold">Konten und Geburtstage importieren</h2><p class="text-sm text-surface-contrast-400-800">Bestehende Angaben werden ersetzt. Fehlende Felder bleiben unverändert. Geburtstage im Format TT-MM-JJJJ angeben.</p></div>
+    <div><h2 id="account-import-heading" class="text-lg font-semibold">Konten und Geburtstage importieren</h2><p class="text-sm text-surface-contrast-400-800">Das Feld id enthält die OAuth-Konto-ID von Gnagplus. Bestehende Angaben werden ersetzt. Fehlende Felder bleiben unverändert. Geburtstage im Format TT-MM-JJJJ angeben.</p></div>
     <form class="flex flex-col gap-3" onsubmit={submit}>
         <label for="account-import-json" class="font-medium">JSON</label>
         <textarea id="account-import-json" class="input w-full font-mono" rows="12" bind:value={input} placeholder={'{"people": [{"id": "...", "steamId": "...", "discordId": "...", "birthday": "05-10-1999"}]}'} required></textarea>

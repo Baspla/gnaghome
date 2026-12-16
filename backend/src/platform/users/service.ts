@@ -1,7 +1,8 @@
 import type { AppDatabase } from '../../db/connection'
 import type { RedactedUser, User, UserWithProfile } from '../../db/schema'
 import { user, userProfile } from '../../db/schema'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
+import { account } from '../auth/schema'
 import { ok, err, type Result, type NotFoundError, type InternalError } from '../../lib/result'
 import type { BadRequestError } from '../../lib/result'
 import type { BroadcastPublisher } from '../realtime/service'
@@ -20,7 +21,20 @@ export class UserService {
         private readonly db: AppDatabase,
         private readonly broadcast: BroadcastPublisher = async () => ok(null),
         private readonly clock: () => Date = () => new Date(),
+        private readonly oauthProviderId = 'generic-oauth',
     ) {}
+
+    async resolveOAuthAccountId(accountId: string) {
+        try {
+            const matches = await this.db.selectDistinct({ userId: account.userId }).from(account)
+                .where(and(eq(account.providerId, this.oauthProviderId), eq(account.accountId, accountId))).limit(2);
+            if (matches.length === 0) return err({ status: 404 as const, code: 'NOT_FOUND' as const, message: 'Kein Benutzer für diese OAuth-Konto-ID gefunden.' });
+            if (matches.length > 1) return err({ status: 409 as const, code: 'CONFLICT' as const, message: 'Die OAuth-Konto-ID ist nicht eindeutig.' });
+            return ok(matches[0]!.userId);
+        } catch {
+            return err({ status: 500 as const, code: 'INTERNAL_ERROR' as const, message: 'Die OAuth-Konto-ID konnte nicht geprüft werden.' });
+        }
+    }
 
     async listUsers() {
         return await this.db

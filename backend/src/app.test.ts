@@ -38,6 +38,7 @@ function makeTestApp() {
         userService: {
             getUserAsUser,
             listUsers: async () => [],
+            resolveOAuthAccountId: async () => ok('user-1'),
             updateBirthday: async () => ok(undefined),
             updateProfile: async (_userId, profile) => ok(profile),
         },
