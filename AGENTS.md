@@ -32,7 +32,7 @@
 - Pair semantic backgrounds with their matching contrast color for foreground content so it remains legible across themes (for example, `bg-primary-500 text-primary-contrast-500` or `bg-error-500 text-error-contrast-500`); do not assume white or black text will contrast correctly.
 - For surfaces and text that need to adapt between light and dark modes, use Skeleton's paired-shade utilities (for example, `bg-surface-50-950 text-surface-950-50`) and contrast utilities rather than hard-coding mode-specific colors. The project's `dark:` variant is driven by `[data-mode="dark"]`; use it when palette pairings alone are insufficient.
 - When implementing Skeleton styling, themes, or color usage, consult the official Svelte documentation at `https://www.skeleton.dev/llms-svelte.txt`; use a relevant component/design-system page when that is more efficient.
-- Keep emoji input and text rendering compatible: use the shared `frontend/src/lib/components/EmojiPicker.svelte` for text-entry pickers, and `frontend/src/lib/components/InlineText.svelte` when displaying text that may contain custom emoji tokens. Store standard emoji as Unicode and custom emoji as `:emoji_name:` tokens; do not substitute rendered markup into persisted text. Unknown/malformed tokens must remain literal text. Render custom emoji inline at no more than `1em` square with `object-fit: contain`, so the image cannot exceed the surrounding text's emoji size. Read custom emoji from the shared catalog; refresh from the API after a matching catalog-change event or reconnect rather than treating realtime as durable state. See `docs/memories/unified-dashboard-architecture.md` for the implemented custom-emoji contract.
+- Keep emoji input and text rendering compatible: use the shared `frontend/src/lib/components/EmojiPicker.svelte` for text-entry pickers, and `frontend/src/lib/components/InlineText.svelte` when displaying text that may contain custom emoji tokens. Store standard emoji as Unicode and custom emoji as `:emoji_name:` tokens; do not substitute rendered markup into persisted text. Unknown/malformed tokens must remain literal text. Render custom emoji inline at no more than `1em` square with `object-fit: contain`, so the image cannot exceed the surrounding text's emoji size. Read custom emoji from the shared catalog; refresh from the API after a matching catalog-change event or reconnect rather than treating realtime as durable state. See `docs/architecture/unified-dashboard.md` for the implemented custom-emoji contract.
 
 ## Architecture and security
 
@@ -44,7 +44,7 @@
 - Define each platform event as a variant in shared `PlatformEventSchema` with `{ id, occurredAt, type, action, entityId }`, using a literal event discriminator, an ISO-8601 `occurredAt`, and `action` of `CREATED | UPDATED | DELETED`. Do not include `data` (including `{}`); `entityId` must identify the changed resource or a documented collection/singleton.
 - Treat Centrifugo publication data as untrusted at the frontend boundary: validate it against the shared event union before dispatching. Gateway handlers are indexed by event type; each consumer checks whether the entity is in its current view before fetching. Fetch and patch/remove a matching entity, or refetch a matching visible collection/singleton; ignore unrelated events and preserve reconnect recovery.
 - For every user-visible durable change, publish a thin, correctly routed event and include the client handler/refetch path plus reconnect recovery. Keep the database/API authoritative; do not treat realtime as the source of truth.
-- For app-generated activity, add a typed activity variant and its validation in `backend/src/platform/activity-feed/service.ts`, record it through `ActivityFeedService.recordActivity`, and let that service publish the feed collection-change event. When adding a new activity type, also categorize it in the frontend filter registry at `frontend/src/lib/activity-feed/filters.ts`: add the type to an existing filter's `activityTypes` or add a new filter definition; otherwise it falls under the catch-all “Sonstige” filter. Never insert feed rows directly or broadcast private activity data; see `docs/memories/unified-dashboard-architecture.md` for the full pattern.
+- For app-generated activity, add a typed activity variant and its validation in `backend/src/platform/activity-feed/service.ts`, record it through `ActivityFeedService.recordActivity`, and let that service publish the feed collection-change event. When adding a new activity type, also categorize it in the frontend filter registry at `frontend/src/lib/activity-feed/filters.ts`: add the type to an existing filter's `activityTypes` or add a new filter definition; otherwise it falls under the catch-all “Sonstige” filter. Never insert feed rows directly or broadcast private activity data; see `docs/architecture/unified-dashboard.md` for the full pattern.
 - If Centrifugo is unreachable during local development, first check whether its Docker container is running and whether Docker itself is started in the WSL/host environment before treating it as an application defect.
 - Keep provider-specific integration behavior and data owned by its integration module. Cross-module access should use explicit services/contracts, not direct writes into another module's tables.
 - The frontend may import the backend `App` type only for Eden Treaty in `frontend/src/lib/api.ts`; do not import backend runtime code or other backend implementation types in frontend or shared code. Put browser-safe shared logic and contracts in `shared/`, and derive frontend API types from the Eden client.
@@ -55,16 +55,16 @@
 
 - Run only non-interactive commands. Do not invoke commands that wait for user input, key presses, or interactive scrolling/paging; use non-interactive flags and bounded output instead.
 - Before changing code, inspect nearby modules, their tests, package scripts, and relevant documentation. Follow established patterns unless this task is intentionally changing them.
-- Do not add or run frontend behavior tests, locally or in CI, and do not place them in the backend test suite. Existing frontend tests are retained outside the backend suite but are not part of the image build gate. Frontend type-checking and building are separate from behavior tests and remain required when relevant.
+- Do not add or run frontend behavior tests, locally or in CI, or place them in the backend test suite. Run the frontend check for relevant frontend changes. CI verifies the production build in Docker; run a local frontend build only to investigate build problems or when CI is unavailable and build validation is needed.
 - Use **red-green-refactor TDD** for backend and shared behavior changes:
   1. Add or adjust a focused test that describes the desired behavior.
   2. Run it and confirm it fails for the expected reason (red).
   3. Make the smallest implementation that makes it pass (green).
   4. Refactor while keeping the tests green.
 - Backend and shared tests should exercise observable behavior and important failure/authorization paths. Do not weaken or delete a test just to get a green run. If a failing test is unrelated or the environment prevents running it, report that clearly.
-- Keep changes scoped. Do not silently fold unrelated cleanup into a task, and do not overwrite unrelated user changes.
+- Keep changes scoped. Fix issues caused by the task or blocking its correct completion or required validation. Record actionable unrelated findings in `docs/backlog.md` for a focused later task; check for duplicates and include evidence and a useful next step. Surface urgent security or data-loss risks promptly. Do not overwrite unrelated user changes.
 - Update shared DTOs/contracts and their consumers together when changing API or realtime event shapes.
-- Prefer the backend's existing `Result`/never-throw conventions for service errors and Elysia's typed `status` handling at API boundaries; see `/docs/error-handling.md`.
+- Prefer the backend's existing `Result`/never-throw conventions for service errors and Elysia's typed `status` handling at API boundaries; see `/docs/architecture/error-handling.md`.
 - For Svelte changes, use Svelte 5 conventions already present in the project and validate the component with the available Svelte tooling.
 
 ## Validation commands
@@ -74,8 +74,8 @@ Run the relevant checks for the code changed, and report what was and was not ru
 ```sh
 bun --filter @gnaghome/backend test
 bun --filter @gnaghome/backend typecheck
+bun --filter @gnaghome/shared test
 bun --filter @gnaghome/frontend check
-bun --filter @gnaghome/frontend build
 ```
 
 For database changes, also review the generated migration and validate it against a disposable/test database where practical. Do not point migration experiments at a user's live database.
@@ -83,6 +83,6 @@ For database changes, also review the generated migration and validate it agains
 ## Documentation
 
 - Keep this `AGENTS.md` aligned with current project conventions and agreed product direction. When they change, update the relevant instructions in the same task and remove guidance that is superseded or no longer applicable, including transitional instructions once they are no longer relevant.
-- Keep architectural direction and unresolved decisions in `/docs/memories/`. Keep memories current as the project evolves: when the user provides new architectural/product information or updates an earlier decision, update the relevant memory in the same task. Correct or remove superseded guidance instead of leaving conflicting instructions, and distinguish confirmed decisions from proposals and open questions.
+- Use `docs/README.md` to find project documentation. Keep architecture and product direction current when decisions change; distinguish current behavior and confirmed decisions from proposals and open questions. Correct superseded guidance rather than leaving conflicts.
 - Keep implementation documentation factual: distinguish current behavior from proposals and planned work.
 - Do not restore, edit, or otherwise disturb unrelated user-deleted documentation unless specifically asked.

@@ -13,9 +13,13 @@ Alle genaueren genutzten Libraries sind in den jeweiligen frontend/package.json 
 
 An OIDC provider is required for sign-in. The backend derives `isAdmin` from the OIDC group configured by `GNAGHOME_ADMIN_GROUP`. Resource ownership and sharing checks belong to the module that owns each resource.
 
+## Documentation
+
+See the [documentation index](docs/README.md) for architecture, product notes, guides, and the engineering backlog.
+
 ## Product roadmap
 
-The planned apps, shared platform systems, integrations, and future ideas are tracked in the [product roadmap](docs/memories/product-roadmap.md).
+The planned apps, shared platform systems, integrations, and future ideas are tracked in the [product roadmap](docs/product/product-roadmap.md).
 
 ## Datenschutz
 This application is intended for a small, trusted group. Review the data each connected service contributes and secure the deployment and credentials appropriately.

@@ -23,6 +23,10 @@ jobs:
         working-directory: backend
         run: bun run typecheck
 
+      - name: Run shared tests
+        working-directory: shared
+        run: bun run test
+
       - name: Run backend tests
         working-directory: backend
         run: bun run test

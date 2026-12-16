@@ -5,5 +5,8 @@
   "type": "module",
   "dependencies": {
     "elysia": "^1.4.29"
+  },
+  "scripts": {
+    "test": "bun test"
   }
 }

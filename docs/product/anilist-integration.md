@@ -151,7 +151,7 @@ The API response and UI should expose/render these five selected provider fields
 ## Implementation notes
 
 - Database changes must use Drizzle schema and a generated migration through the repository's `bun run db:generate` script. Do not rewrite migrations or experiment against a live DB.
-- Backend/shared behavior changes follow red-green-refactor TDD. Frontend behavior tests are not part of this project's workflow; run frontend type-check and build instead.
+- Backend/shared behavior changes follow red-green-refactor TDD. Frontend behavior tests are not part of this project's workflow; run the frontend check for relevant changes. CI verifies the production build.
 - This file tracks AniList-specific decisions; keep shared architectural rules in `unified-dashboard-architecture.md` and update that memory only if the broader project direction changes.
 
 ## User notes
