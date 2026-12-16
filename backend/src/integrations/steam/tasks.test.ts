@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createDatabase } from '../../db/connection';
-import { ok } from '../../lib/result';
+import { err, ok } from '../../lib/result';
 import { TasksService } from '../../platform/tasks/service';
 import type { SteamService } from './service';
 import { registerSteamTasks, setupSteamTasks, STEAM_SYNC_TASK, STEAM_SYNC_SCHEDULE_KEY } from './tasks';
@@ -22,4 +22,12 @@ describe('Steam tasks', () => {
         expect(sync).toHaveBeenCalledTimes(1);
         expect(await tasks.getTaskState()).toMatchObject({ ok: true, value: { schedules: [{ scheduleKey: STEAM_SYNC_SCHEDULE_KEY, cronExpression: '*/5 * * * *' }] } });
     });
+    it('retries when the sync reports an error', async () => {
+        sync.mockImplementation(async () => err({ status: 500, code: 'INTERNAL_ERROR', message: 'Steam sync failed' }));
+        registerSteamTasks(tasks, service);
+        await tasks.enqueueTask(STEAM_SYNC_TASK, {});
+        expect(await tasks.runOnce()).toMatchObject({ ok: true, value: { status: 'queued', attempts: 1 } });
+        expect(await tasks.getTaskState()).toMatchObject({ ok: true, value: { tasks: [{ lastError: 'Steam sync failed' }] } });
+    });
+
 });

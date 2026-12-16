@@ -34,4 +34,19 @@ describe('SteamService account linking', () => {
         expect(await service.link('one', 'first')).toMatchObject({ ok: false, error: { status: 502 } });
         expect(JSON.stringify(await service.link('one', 'first'))).not.toContain('private upstream details');
     });
+    it('reports account collection failures while continuing other accounts', async () => {
+        await service.link('one', 'first');
+        await service.link('two', 'second');
+        lookup.mockImplementation(async (id: string) => {
+            if (id === '76561190000000001') throw new Error('secret upstream details');
+            return { steamId: id, name: 'second', game: null, gameId: null, state: null };
+        });
+        const ingestCycle = mock(async () => ({ inserted: 0 }));
+        const collector = new SteamService(database.db, { lookup } as never, { ingestCycle } as never);
+        const result = await collector.syncLinkedAccounts();
+        expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining('1') } });
+        expect(JSON.stringify(result)).not.toContain('secret upstream details');
+        expect(ingestCycle.mock.calls.map((call: any) => call[0].status)).toEqual(['failed', 'complete']);
+    });
+
 });

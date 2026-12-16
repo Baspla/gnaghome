@@ -10,6 +10,8 @@
         id: string;
         status: 'queued' | 'running' | 'succeeded' | 'failed';
         attempts: number;
+        maxAttempts: number;
+        runAt: string | Date;
         createdAt: string | Date;
         updatedAt: string | Date;
         startedAt: string | Date | null;
@@ -26,9 +28,18 @@
         nextRunAt: string | Date;
         lastRunAt: string | Date | null;
         lastRun: TaskRun | null;
+        recentRuns: TaskRun[];
     };
 
     const taskDescriptions: Record<string, { name: string; description: string }> = {
+        'steam.activity-sync': {
+            name: 'Steam: Aktivitäten synchronisieren',
+            description: 'Aktualisiert Aktivitäten verknüpfter Steam-Konten.',
+        },
+        'discord.activity-collection': {
+            name: 'Discord: Aktivitäten sammeln',
+            description: 'Sammelt Aktivitäten verknüpfter Discord-Konten.',
+        },
         'callit.price-sync': {
             name: 'Call it: Kursdaten aktualisieren',
             description: 'Aktualisiert Kurse und wertet offene Vorhersagen aus.',
@@ -77,8 +88,8 @@
         }
     }
 
-    async function loadTasks() {
-        loading = true;
+    async function loadTasks(background = false) {
+        if (!background) loading = true;
         errorMessage = null;
         try {
             const response = await api.admin.tasks.get();
@@ -117,6 +128,8 @@
 
     onMount(() => {
         void loadTasks();
+        const timer = setInterval(() => void loadTasks(true), 10000);
+        return () => clearInterval(timer);
     });
 </script>
 
@@ -163,8 +176,19 @@
                             {#if schedule.lastRun}<span> · {statusLabel(schedule.lastRun.status)}</span>{/if}
                         </p>
                     </div>
-                    {#if schedule.lastRun?.status === 'failed' && schedule.lastRun.lastError}
-                        <p class="text-sm text-error-700-300" role="status">Letzter Fehler: {schedule.lastRun.lastError}</p>
+                    {#if schedule.recentRuns.length > 0}
+                        <div class="text-sm">
+                            <h4 class="font-semibold">Letzte Ausführungen</h4>
+                            <ul class="mt-1 flex flex-col gap-2">
+                                {#each schedule.recentRuns as run (run.id)}
+                                    <li>
+                                        <p>{formatDate(run.startedAt ?? run.createdAt)} · {run.status === 'queued' && run.lastError ? 'Wiederholung geplant' : statusLabel(run.status)} · Versuch {run.attempts} / {run.maxAttempts}</p>
+                                        {#if run.status === 'queued' && run.lastError}<p>Nächster Versuch: {formatDate(run.runAt)}</p>{/if}
+                                        {#if run.lastError}<p class="text-error-700-300">Letzter Fehler: {run.lastError}</p>{/if}
+                                    </li>
+                                {/each}
+                            </ul>
+                        </div>
                     {/if}
                 </li>
             {/each}

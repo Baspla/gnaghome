@@ -53,6 +53,7 @@ export class SteamService {
         const accounts = await this.db.select().from(steamAccount).where(isNotNull(steamAccount.steamId));
         const observedAt = new Date();
         let activitiesAdded = 0;
+        let failedAccounts = 0;
         for (const account of accounts) {
             if (!account.steamId) continue;
             try {
@@ -63,9 +64,11 @@ export class SteamService {
                 activitiesAdded += result.inserted;
                 if (profile?.name && profile.name !== account.displayName) await this.db.update(steamAccount).set({ displayName: profile.name, updatedAt: observedAt }).where(eq(steamAccount.userId, account.userId));
             } catch {
+                failedAccounts++;
                 await this.activity.ingestCycle({ provider: 'steam', sourceAccountId: account.steamId, userId: account.userId, observedAt, cycleAt, status: 'failed', snapshots: [] });
             }
         }
+        if (failedAccounts > 0) return err({ status: 500 as const, code: 'INTERNAL_ERROR' as const, message: `Steam-Synchronisierung für ${failedAccounts} von ${accounts.length} Konten fehlgeschlagen.` });
         return ok({ accountsSynced: accounts.length, activitiesAdded });
     }
 }

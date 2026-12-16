@@ -36,6 +36,7 @@ export type TaskState = {
 export type ScheduledTaskState = {
     schedules: Array<Omit<TaskScheduleRecord, 'payload'> & {
         lastRun: Omit<TaskRecord, 'payload'> | null;
+        recentRuns: Array<Omit<TaskRecord, 'payload'>>;
     }>;
 };
 
@@ -237,6 +238,10 @@ export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
                     .where(and(eq(task.sourceScheduleKey, schedule.scheduleKey), sql`${task.attempts} > 0`))
                     .orderBy(desc(task.updatedAt), desc(task.id))
                     .limit(1);
+                const recentRuns = await this.db.select().from(task)
+                    .where(eq(task.sourceScheduleKey, schedule.scheduleKey))
+                    .orderBy(desc(task.createdAt), desc(task.id))
+                    .limit(5);
                 const { payload: _schedulePayload, ...scheduleWithoutPayload } = schedule;
                 const lastRunWithoutPayload = latestStartedRun
                     ? (({ payload: _taskPayload, ...run }) => run)(latestStartedRun)
@@ -244,6 +249,7 @@ export class TasksService<Payloads extends TaskPayloadMap = TaskPayloadMap> {
                 scheduledTasks.push({
                     ...scheduleWithoutPayload,
                     lastRun: lastRunWithoutPayload,
+                    recentRuns: recentRuns.map(({ payload: _payload, ...run }) => run),
                 });
             }
             return ok({ schedules: scheduledTasks });

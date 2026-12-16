@@ -6,7 +6,8 @@ export const STEAM_SYNC_TASK = 'steam.sync';
 export const STEAM_SYNC_SCHEDULE_KEY = 'steam.activity-sync';
 export function registerSteamTasks(tasks: TasksService, service: SteamService): void {
     tasks.registerWorker(STEAM_SYNC_TASK, async (_payload, context) => {
-        await service.syncLinkedAccounts(context.scheduledFor?.getTime());
+        const result = await service.syncLinkedAccounts(context.scheduledFor?.getTime());
+        if (!result.ok) throw new Error(result.error.message);
     });
 }
 export async function setupSteamTasks(tasks: TasksService): Promise<void> {

@@ -226,6 +226,21 @@ describe('TasksService', () => {
         expect(triggered.payload).toBe('{"value":"secret"}');
     });
 
+    it('returns recent queued and failed runs without their payloads', async () => {
+        service.registerWorker('test.collect', async () => { throw new Error('collection failed'); });
+        await service.scheduleTask('nightly', 'test.collect', { value: 'secret' }, '0 0 * * *', { maxAttempts: 1 });
+        await service.triggerScheduleNow('nightly');
+        await service.runOnce();
+        now = new Date(now.getTime() + 1000);
+        await service.triggerScheduleNow('nightly');
+        const state = unwrap(await service.getScheduledTaskState());
+        expect(state.schedules[0]?.recentRuns).toMatchObject([
+            { status: 'queued', attempts: 0 },
+            { status: 'failed', lastError: 'collection failed' },
+        ]);
+        expect(state.schedules[0]?.recentRuns.every(run => !('payload' in run))).toBe(true);
+    });
+
     it('does not report a queued task as having run yet', async () => {
         await service.scheduleTask('nightly', 'test.collect', { value: 'queued' }, '0 0 * * *');
         await service.triggerScheduleNow('nightly');
