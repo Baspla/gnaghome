@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
 import type { AppDatabase } from '../../db/connection';
 import { user } from '../users/schema';
+import { account } from '../auth/schema';
 import { gnagstatsImportJob } from './schema';
 import { ExternalUserActivityService } from './service';
 import { parseGnagstatsMapping, readGnagstatsSnapshots } from './gnagstats-source';
@@ -15,10 +16,19 @@ export async function runGnagstatsImport(db: AppDatabase, sourcePath: string, ma
     const [sourceStat, mappingText] = await Promise.all([stat(sourcePath), readFile(mappingPath, 'utf8')]);
     const mapping = parseGnagstatsMapping(JSON.parse(mappingText));
     const mappedUsers = new Set((await db.select({ id: user.id }).from(user)).map(({ id }) => id));
+    const accounts = await db.select({ accountId: account.accountId, userId: account.userId }).from(account);
+    const resolvedUsers = new Map<string, string>();
     for (const id of new Set([...Object.values(mapping.discordIdToUserId), ...Object.values(mapping.steamIdToUserId)])) {
-        if (!mappedUsers.has(id)) throw new Error(`Unknown mapped user: ${id}`);
+        const matches = new Set(accounts.filter((entry) => entry.accountId === id && mappedUsers.has(entry.userId)).map((entry) => entry.userId));
+        if (mappedUsers.has(id)) matches.add(id);
+        if (matches.size === 0) throw new Error(`Unknown mapped user: ${id}`);
+        if (matches.size > 1) throw new Error(`Ambiguous mapped user: ${id}`);
+        resolvedUsers.set(id, [...matches][0]);
     }
-    const fingerprint = createHash('sha256').update(`${sourcePath}:${sourceStat.size}:${sourceStat.mtimeMs}:`).update(mappingText).digest('hex');
+    for (const lookup of [mapping.discordIdToUserId, mapping.steamIdToUserId]) {
+        for (const [externalId, mappedId] of Object.entries(lookup)) lookup[externalId] = resolvedUsers.get(mappedId)!;
+    }
+    const fingerprint = createHash('sha256').update(`${sourcePath}:${sourceStat.size}:${sourceStat.mtimeMs}:`).update(mappingText).update(JSON.stringify(mapping)).digest('hex');
     const prior = await db.select().from(gnagstatsImportJob).where(eq(gnagstatsImportJob.fingerprint, fingerprint)).get();
     const job = prior ?? { id: crypto.randomUUID(), fingerprint, sourcePath, mappingPath, status: 'pending' as const, cursor: 0, report: JSON.stringify({ processed: 0, inserted: 0, unmapped: 0, failedRows: 0, errors: [] }), startedAt: null, updatedAt: Date.now() };
     if (job.status === 'completed') return JSON.parse(job.report) as Report;
