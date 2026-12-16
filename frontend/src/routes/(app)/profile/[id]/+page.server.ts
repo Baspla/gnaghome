@@ -8,6 +8,7 @@ type UserProfile = {
     image: string | null;
     createdAt: string;
     bio: string | null;
+    birthday: string | null;
     accentColor: string;
 };
 
@@ -43,6 +44,7 @@ export const load: PageServerLoad = async ({ params, request, fetch }) => {
             image: profile.image,
             createdAt: profile.createdAt,
             bio: profile.bio,
+            birthday: profile.birthday,
             accentColor: profile.accentColor,
         },
     };

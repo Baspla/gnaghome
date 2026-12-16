@@ -41,6 +41,7 @@ describe('UserService', () => {
                 image: 'https://example.test/avatar.png',
                 createdAt,
                 bio: 'Hello there',
+                birthday: null,
                 accentColor: '#12abef',
             },
         });
@@ -58,7 +59,7 @@ describe('UserService', () => {
             id: 'user-1', name: 'Test User', email: 'user@example.test',
         })).toMatchObject({ ok: true, value: { id: 'user-1' } });
         expect(await database.db.select().from(userProfile)).toEqual([{
-            userId: 'user-1', bio: null, accentColor: '#6366f1',
+            userId: 'user-1', bio: null, birthday: null, accentColor: '#6366f1',
         }]);
 
         await service.updateProfile('user-1', { bio: 'Bio', accentColor: '#123456' });
@@ -67,7 +68,7 @@ describe('UserService', () => {
         });
 
         expect(await database.db.select().from(userProfile)).toEqual([{
-            userId: 'user-1', bio: 'Bio', accentColor: '#123456',
+            userId: 'user-1', bio: 'Bio', birthday: null, accentColor: '#123456',
         }]);
     });
 
@@ -89,7 +90,7 @@ describe('UserService', () => {
             value: { bio: 'A new bio', accentColor: '#a1b2c3' },
         });
         expect(await database.db.select().from(userProfile)).toEqual([{
-            userId: 'user-1', bio: 'A new bio', accentColor: '#a1b2c3',
+            userId: 'user-1', bio: 'A new bio', birthday: null, accentColor: '#a1b2c3',
         }]);
         expect(broadcast).toHaveBeenCalledWith(['public'], expect.objectContaining({
             type: 'user.profile.changed',
@@ -98,6 +99,14 @@ describe('UserService', () => {
             occurredAt: expect.any(String),
         }));
         expect(broadcast.mock.calls[0]?.[1]).not.toHaveProperty('data');
+    });
+
+    it('stores valid birthdays and rejects impossible dates', async () => {
+        await database.db.insert(user).values({ id: 'user-1', name: 'User', email: 'user@example.test' });
+        expect((await service.updateBirthday('user-1', '1999-10-05')).ok).toBe(true);
+        expect(await service.getRedactedUserById('user-1')).toMatchObject({ ok: true, value: { birthday: '1999-10-05' } });
+        expect(await service.updateBirthday('user-1', '1999-02-29')).toMatchObject({ ok: false, error: { status: 400 } });
+        expect(await service.getRedactedUserById('user-1')).toMatchObject({ ok: true, value: { birthday: '1999-10-05' } });
     });
 
     it('rejects overlong bios and invalid colors without changing the profile', async () => {

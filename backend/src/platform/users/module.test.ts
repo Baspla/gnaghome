@@ -70,6 +70,18 @@ describe('users HTTP module', () => {
         expect(response.status).toBe(401);
     });
 
+    it('updates and clears the signed-in user birthday, rejecting impossible dates', async () => {
+        const save = (birthday: string | null) => app().handle(new Request('http://localhost/users/me', {
+            method: 'PUT', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ bio: '', accentColor: '#123456', birthday }),
+        }));
+        expect((await save('1999-10-05')).status).toBe(200);
+        expect(await service.getRedactedUserById('viewer')).toMatchObject({ ok: true, value: { birthday: '1999-10-05' } });
+        expect((await save('1999-02-29')).status).toBe(400);
+        expect((await save(null)).status).toBe(200);
+        expect(await service.getRedactedUserById('viewer')).toMatchObject({ ok: true, value: { birthday: null } });
+    });
+
     it('updates only the authenticated user profile and rejects invalid customization', async () => {
         const response = await app().handle(new Request('http://localhost/users/me', {
             method: 'PUT',

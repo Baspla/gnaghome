@@ -155,6 +155,13 @@
       "when": 1797364253144,
       "tag": "0021_purple_kylun",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797449704982,
+      "tag": "0022_jazzy_millenium_guard",
+      "breakpoints": true
     }
   ]
 }

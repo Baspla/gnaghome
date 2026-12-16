@@ -23,6 +23,7 @@ export const user = sqliteTable('user', {
 export const userProfile = sqliteTable('user_profile', {
 	userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
 	bio: text('bio'),
+	birthday: text('birthday'),
 	accentColor: text('accent_color').default('#6366f1').notNull(),
 });
 
@@ -44,6 +45,6 @@ export const userProfileRelations = relations(userProfile, ({ one }) => ({
 
 export type User = typeof user.$inferSelect;
 export type UserProfile = typeof userProfile.$inferSelect;
-export type UserWithProfile = User & Pick<UserProfile, 'bio' | 'accentColor'>;
+export type UserWithProfile = User & Pick<UserProfile, 'bio' | 'accentColor' | 'birthday'>;
 
-export type RedactedUser = Pick<UserWithProfile, 'id' | 'name' | 'image' | 'createdAt' | 'bio' | 'accentColor'>;
+export type RedactedUser = Pick<UserWithProfile, 'id' | 'name' | 'image' | 'createdAt' | 'bio' | 'accentColor' | 'birthday'>;

@@ -17,6 +17,7 @@ function toUserProfile(
         image: userData.image,
         createdAt: userData.createdAt,
         bio: userData.bio,
+        birthday: userData.birthday,
         accentColor: userData.accentColor,
         isAdmin: isCurrentUser && currentUser.isAdmin,
     };
@@ -49,6 +50,7 @@ export function createUserModule(authMiddleware: ReturnType<typeof createAuthMid
         body: t.Object({
             bio: t.String({ maxLength: 300 }),
             accentColor: t.String({ pattern: '^#[0-9a-fA-F]{6}$' }),
+            birthday: t.Optional(t.Union([t.String(), t.Null()])),
         }),
         auth: true,
     })

@@ -25,6 +25,7 @@ const getUserAsUser = mock(async (_currentUserId: string, targetUserId: string) 
     image: null,
     createdAt: profileCreatedAt,
     bio: null,
+    birthday: null,
     accentColor: '#6366f1',
 }));
 const getActivityFeed = mock<ActivityFeedService['getFeed']>(async () => ok({ items: [], nextCursor: null }));
@@ -37,6 +38,7 @@ function makeTestApp() {
         userService: {
             getUserAsUser,
             listUsers: async () => [],
+            updateBirthday: async () => ok(undefined),
             updateProfile: async (_userId, profile) => ok(profile),
         },
         activityFeedService: { getFeed: getActivityFeed },
@@ -69,6 +71,7 @@ function makeTestApp() {
         steamService: {
             getSettings: async () => ({ connected: false, steamId: null, displayName: null }),
             link: async () => ok({ connected: true, steamId: '7656119', displayName: 'Ada' }),
+            linkId: async () => ok(undefined),
             unlink: async () => ok(undefined),
         },
         discordService: {
@@ -321,6 +324,7 @@ describe('backend HTTP app', () => {
             image: null,
             createdAt: profileCreatedAt.toISOString(),
             bio: null,
+            birthday: null,
             accentColor: '#6366f1',
             isAdmin: false,
         });
@@ -340,6 +344,7 @@ describe('backend HTTP app', () => {
             image: null,
             createdAt: profileCreatedAt.toISOString(),
             bio: null,
+            birthday: null,
             accentColor: '#6366f1',
             isAdmin: true,
         });
@@ -367,6 +372,7 @@ describe('backend HTTP app', () => {
             image: null,
             createdAt: profileCreatedAt.toISOString(),
             bio: null,
+            birthday: null,
             accentColor: '#6366f1',
             isAdmin: false,
         });

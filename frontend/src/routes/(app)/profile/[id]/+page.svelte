@@ -11,7 +11,7 @@
     import AniListStatsCard from '$lib/components/anilist/AniListStatsCard.svelte';
 
     let { data }: PageProps = $props();
-    let refreshedProfile = $state<{ id: string; bio: string | null; accentColor: string } | null>(null);
+    let refreshedProfile = $state<{ id: string; bio: string | null; birthday: string | null; accentColor: string } | null>(null);
     const profile = $derived(refreshedProfile?.id === data.profile.id
         ? { ...data.profile, ...refreshedProfile }
         : data.profile);
@@ -28,6 +28,7 @@
                 refreshedProfile = {
                     id: data.profile.id,
                     bio: response.data.bio ?? null,
+                    birthday: response.data.birthday ?? null,
                     accentColor: response.data.accentColor,
                 };
             }
@@ -76,6 +77,7 @@
                     <p class="mt-1 text-sm text-surface-600-400">-</p>
                 {/if}
             </div>
+            {#if profile.birthday}<p class="text-sm text-surface-600-400">Geburtstag: {profile.birthday.split('-').reverse().join('.')}</p>{/if}
             <p class="text-sm text-surface-600-400">Beigetreten am {joinedDate}</p>
             <CrewNowStatsCard userId={profile.id} />
             <CallItStatsCard userId={profile.id} />

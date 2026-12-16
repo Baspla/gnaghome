@@ -26,12 +26,15 @@
     import CallItAdminSettings from "$lib/components/callit/CallItAdminSettings.svelte";
     import AniListIntegrationSettings from "./AniListIntegrationSettings.svelte";
     import ExternalActivitySettings from "./ExternalActivitySettings.svelte";
+    import AccountImportSettings from "./AccountImportSettings.svelte";
     import DatabaseSettings from "./DatabaseSettings.svelte";
     import Database from "@lucide/svelte/icons/database";
     import ScheduledTasksSettings from "./ScheduledTasksSettings.svelte";
     import WebhookAdminSettings from "./WebhookAdminSettings.svelte";
+    import { getGatewayManager } from "$lib/gateway/gateway-context.svelte";
     import { getCustomEmojis, refreshCustomEmojis } from "$lib/custom-emoji-catalog.svelte";
 
+    const gateway = getGatewayManager();
     const user = $derived(page.data.user ?? null);
     type SettingsSection = "profile" | "appearance" | "notifications" | "preferences" | "integrations";
     const sections: { id: SettingsSection; label: string; icon: typeof UserRound }[] = [
@@ -42,7 +45,7 @@
         { id: "integrations", label: "Integrationen", icon: Link },
     ];
     type AdminUser = { id: string; name: string; email: string; image: string | null };
-    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks" | "webhooks" | "database";
+    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks" | "webhooks" | "database" | "account-import";
     let activeSection = $state<SettingsSection | AdminSection>("profile");
     let adminUsers = $state<AdminUser[]>([]);
     let adminUsersLoading = $state(false);
@@ -53,6 +56,7 @@
     let customEmojiBusy = $state(false);
     let customEmojiError = $state<string | null>(null);
     let customEmojiSuccess = $state<string | null>(null);
+    let profileBirthday = $state('');
     let profileBio = $state('');
     let profileBioTextarea: HTMLTextAreaElement | undefined = $state();
     let profileAccentColor = $state('#6366f1');
@@ -66,6 +70,7 @@
         try {
             const response = await api.users.me.get();
             if (response.error || !response.data) throw new Error('Profil konnte nicht geladen werden.');
+            profileBirthday = response.data.birthday ?? '';
             profileBio = response.data.bio ?? '';
             profileAccentColor = response.data.accentColor;
             profileError = null;
@@ -83,7 +88,7 @@
         profileError = null;
         profileSuccess = null;
         try {
-            const response = await api.users.me.put({ bio: profileBio, accentColor: profileAccentColor });
+            const response = await api.users.me.put({ bio: profileBio, accentColor: profileAccentColor, birthday: profileBirthday || null });
             if (response.error || !response.data) throw new Error('Profil konnte nicht gespeichert werden.');
             profileBio = response.data.bio ?? '';
             profileAccentColor = response.data.accentColor;
@@ -112,6 +117,9 @@
 
     onMount(() => {
         void loadProfile();
+        const event = gateway.onEvent('user.profile.changed', event => { if (event.entityId === user?.id) void loadProfile(); });
+        const reconnect = gateway.onConnected(() => void loadProfile());
+        return () => { event(); reconnect(); };
     });
 
     function apiErrorMessage(response: unknown, fallback: string): string | null {
@@ -224,6 +232,9 @@
             <div class="mx-1 my-1 h-8 w-px shrink-0 bg-surface-300-700 md:mx-0 md:my-2 md:h-px md:w-full"></div>
             <div class="flex shrink-0 gap-1 md:flex-col">
                 <p class="shrink-0 self-center px-2 text-xs font-semibold uppercase tracking-wide text-surface-contrast-400-800 md:self-start md:px-3 md:pb-1">Administration</p>
+                <Button variant="unstyled" type="button" aria-pressed={activeSection === "account-import"}
+                    class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm {activeSection === 'account-import' ? 'bg-primary-500 text-primary-contrast-500' : 'hover:bg-surface-100 hover:text-surface-contrast-100'}"
+                    onclick={() => selectSection("account-import")}><Link class="h-4 w-4" />Konten importieren</Button>
                 <Button
                     variant="unstyled"
                     type="button"
@@ -332,6 +343,7 @@
                                 <p class="text-right text-xs text-surface-600-400">{profileBio.length}/300 Zeichen</p>
                             </div>
                         </div>
+                        <label class="flex flex-col gap-2 font-medium">Geburtsdatum<input type="date" class="input w-full" bind:value={profileBirthday} /></label>
                         <div class="flex items-center justify-between gap-4 rounded-lg border border-surface-300-700 p-3">
                             <div>
                                 <label for="profile-accent-color" class="font-medium">Akzentfarbe</label>
@@ -409,6 +421,8 @@
                 <AniListIntegrationSettings />
                 <ExternalActivitySettings />
             </div>
+        {:else if activeSection === "account-import" && user?.isAdmin}
+            <AccountImportSettings />
         {:else if activeSection === "callit"}
             <CallItAdminSettings />
         {:else if activeSection === "database" && user?.isAdmin}

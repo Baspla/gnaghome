@@ -8,6 +8,13 @@ import type { BroadcastPublisher } from '../realtime/service'
 import type { UserProfileChangedEvent } from '$shared/dto/platform-event'
 import { randomUUID } from 'node:crypto'
 
+function validBirthday(value: string | null): boolean {
+    if (value === null) return true;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export class UserService {
     constructor(
         private readonly db: AppDatabase,
@@ -39,6 +46,7 @@ export class UserService {
                 updatedAt: user.updatedAt,
                 groups: user.groups,
                 bio: userProfile.bio,
+                birthday: userProfile.birthday,
                 accentColor: userProfile.accentColor,
             })
             .from(user)
@@ -62,6 +70,7 @@ export class UserService {
                 image: user.image,
                 createdAt: user.createdAt,
                 bio: userProfile.bio,
+                birthday: userProfile.birthday,
                 accentColor: userProfile.accentColor,
             })
             .from(user)
@@ -74,14 +83,15 @@ export class UserService {
 
     async updateProfile(
         userId: string,
-        input: { bio: string; accentColor: string },
+        input: { bio: string; accentColor: string; birthday?: string | null },
     ): Promise<Result<{ bio: string | null; accentColor: string }, BadRequestError | InternalError>> {
         if (typeof input.bio !== 'string' || input.bio.length > 300 || typeof input.accentColor !== 'string'
-            || !/^#[0-9a-fA-F]{6}$/.test(input.accentColor)) {
+            || !/^#[0-9a-fA-F]{6}$/.test(input.accentColor)
+            || (input.birthday !== undefined && !validBirthday(input.birthday))) {
             return err({ status: 400, code: 'BAD_REQUEST', message: 'Die Profilangaben sind ungültig.' });
         }
 
-        const profile = { bio: input.bio.trim() || null, accentColor: input.accentColor.toLowerCase() };
+        const profile = { bio: input.bio.trim() || null, accentColor: input.accentColor.toLowerCase(), ...(input.birthday !== undefined ? { birthday: input.birthday } : {}) };
         try {
             const [existingUser] = await this.db.select({ id: user.id })
                 .from(user)
@@ -101,19 +111,29 @@ export class UserService {
             return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Das Profil konnte nicht gespeichert werden.' });
         }
 
-        const event: UserProfileChangedEvent = {
-            id: randomUUID(),
-            occurredAt: this.clock().toISOString(),
-            type: 'user.profile.changed',
-            action: 'UPDATED',
-            entityId: userId,
-        };
-        try {
-            await this.broadcast(['public'], event);
-        } catch {
-            // The database remains authoritative; visible profiles refetch on reconnect.
-        }
+        await this.publishProfileChanged(userId);
         return ok(profile);
+    }
+
+    async updateBirthday(userId: string, birthday: string | null) {
+        if (!validBirthday(birthday)) return err({ status: 400 as const, code: 'BAD_REQUEST' as const, message: 'Das Geburtsdatum ist ungültig.' });
+        try {
+            const existing = await this.getUserById(userId);
+            if (!existing.ok) return err({ status: 400 as const, code: 'BAD_REQUEST' as const, message: 'Benutzer nicht gefunden.' });
+            await this.db.insert(userProfile).values({ userId, birthday })
+                .onConflictDoUpdate({ target: userProfile.userId, set: { birthday } });
+        } catch {
+            return err({ status: 500 as const, code: 'INTERNAL_ERROR' as const, message: 'Das Geburtsdatum konnte nicht gespeichert werden.' });
+        }
+        await this.publishProfileChanged(userId);
+        return ok(undefined);
+    }
+
+    private async publishProfileChanged(userId: string): Promise<void> {
+        const event: UserProfileChangedEvent = {
+            id: randomUUID(), occurredAt: this.clock().toISOString(), type: 'user.profile.changed', action: 'UPDATED', entityId: userId,
+        };
+        try { await this.broadcast(['public'], event); } catch { /* Clients refetch on reconnect. */ }
     }
 
     async getUserAsUser(currentUserId: string, targetUserId: string) : Promise<Result<RedactedUser|UserWithProfile, NotFoundError>> {

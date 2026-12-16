@@ -19,11 +19,12 @@ import { createSteamModule } from './integrations/steam/module';
 import { createDiscordModule } from './integrations/discord/module';
 import { createDatabaseOverviewModule } from './platform/database/module';
 import { createTasksModule } from './platform/tasks/module';
+import { createAccountImportModule } from './platform/account-import/module';
 import { createWebhooksModule } from './platform/webhooks/module';
 
 const logger = createLogger('app');
 
-type UserServiceDependency = Pick<import('./platform/users/service').UserService, 'getUserAsUser' | 'listUsers' | 'updateProfile'>;
+type UserServiceDependency = Pick<import('./platform/users/service').UserService, 'getUserAsUser' | 'listUsers' | 'updateProfile' | 'updateBirthday'>;
 type ActivityFeedServiceDependency = Pick<import('./platform/activity-feed/service').ActivityFeedService, 'getFeed'>;
 type FilesServiceDependency = Pick<import('./platform/files/service').FilesService, 'uploadFile' | 'getFile'>;
 type CustomEmojiServiceDependency = Pick<import('./platform/custom-emoji/service').CustomEmojiService, 'getCatalog' | 'createEmoji' | 'deleteEmoji'>;
@@ -54,7 +55,7 @@ type DiscussionTargetAuthorizer = import('./platform/discussions/module').Discus
 type NotificationsServiceDependency = Pick<import('./platform/notifications/service').NotificationsService, 'getSettings' | 'setPreference' | 'saveSubscription' | 'removeSubscription' | 'removeAllSubscriptions'>;
 type ReactionsServiceDependency = Pick<import('./platform/reactions/service').ReactionsService, 'getReactions' | 'toggleReaction' | 'getCounts'>;
 type AniListServiceDependency = Pick<import('./integrations/anilist/service').AniListService, 'getAccountSettings' | 'linkAccount' | 'unlinkAccount' | 'getProfileStatistics' | 'listFeedActivities'>;
-type SteamServiceDependency = Pick<import('./integrations/steam/service').SteamService, 'getSettings' | 'link' | 'unlink'>;
+type SteamServiceDependency = Pick<import('./integrations/steam/service').SteamService, 'getSettings' | 'link' | 'linkId' | 'unlink'>;
 type DiscordServiceDependency = Pick<import('./integrations/discord/service').DiscordService, 'getAccountSettings' | 'linkAccount' | 'unlinkAccount'>;
 type TasksServiceDependency = Pick<import('./platform/tasks/service').TasksService, 'getScheduledTaskState' | 'triggerScheduleNow'>;
 type WebhooksServiceDependency = Pick<import('./platform/webhooks/service').WebhooksService, 'getConfigurations' | 'updateConfiguration'>;
@@ -145,6 +146,7 @@ export function createApp(dependencies: AppDependencies) {
                         .use(createExpenseModule(authMiddleware, dependencies.expenseService))
                         .use(createAniListModule(authMiddleware, dependencies.anilistService))
                         .use(createSteamModule(authMiddleware, dependencies.steamService))
+                        .use(createAccountImportModule(authMiddleware, dependencies.userService, dependencies.steamService, dependencies.discordService))
                         .use(createDiscordModule(authMiddleware, dependencies.discordService))
                         .use(createDatabaseOverviewModule(authMiddleware, dependencies.databaseOverview))
                         .use(createTasksModule(authMiddleware, dependencies.tasksService))
