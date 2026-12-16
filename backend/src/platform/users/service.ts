@@ -1,8 +1,7 @@
 import type { AppDatabase } from '../../db/connection'
 import type { RedactedUser, User, UserWithProfile } from '../../db/schema'
 import { user, userProfile } from '../../db/schema'
-import { and, asc, eq } from 'drizzle-orm'
-import { account } from '../auth/schema'
+import { asc, eq } from 'drizzle-orm'
 import { ok, err, type Result, type NotFoundError, type InternalError } from '../../lib/result'
 import type { BadRequestError } from '../../lib/result'
 import type { BroadcastPublisher } from '../realtime/service'
@@ -21,20 +20,7 @@ export class UserService {
         private readonly db: AppDatabase,
         private readonly broadcast: BroadcastPublisher = async () => ok(null),
         private readonly clock: () => Date = () => new Date(),
-        private readonly oauthProviderId = 'generic-oauth',
     ) {}
-
-    async resolveOAuthAccountId(accountId: string) {
-        try {
-            const matches = await this.db.selectDistinct({ userId: account.userId }).from(account)
-                .where(and(eq(account.providerId, this.oauthProviderId), eq(account.accountId, accountId))).limit(2);
-            if (matches.length === 0) return err({ status: 404 as const, code: 'NOT_FOUND' as const, message: 'Kein Benutzer für diese OAuth-Konto-ID gefunden.' });
-            if (matches.length > 1) return err({ status: 409 as const, code: 'CONFLICT' as const, message: 'Die OAuth-Konto-ID ist nicht eindeutig.' });
-            return ok(matches[0]!.userId);
-        } catch {
-            return err({ status: 500 as const, code: 'INTERNAL_ERROR' as const, message: 'Die OAuth-Konto-ID konnte nicht geprüft werden.' });
-        }
-    }
 
     async listUsers() {
         return await this.db
@@ -98,7 +84,7 @@ export class UserService {
     async updateProfile(
         userId: string,
         input: { bio: string; accentColor: string; birthday?: string | null },
-    ): Promise<Result<{ bio: string | null; accentColor: string }, BadRequestError | InternalError>> {
+    ): Promise<Result<{ bio: string | null; accentColor: string; birthday: string | null }, BadRequestError | InternalError>> {
         if (typeof input.bio !== 'string' || input.bio.length > 300 || typeof input.accentColor !== 'string'
             || !/^#[0-9a-fA-F]{6}$/.test(input.accentColor)
             || (input.birthday !== undefined && !validBirthday(input.birthday))) {
@@ -106,6 +92,7 @@ export class UserService {
         }
 
         const profile = { bio: input.bio.trim() || null, accentColor: input.accentColor.toLowerCase(), ...(input.birthday !== undefined ? { birthday: input.birthday } : {}) };
+        let savedProfile: { bio: string | null; accentColor: string; birthday: string | null };
         try {
             const [existingUser] = await this.db.select({ id: user.id })
                 .from(user)
@@ -115,32 +102,20 @@ export class UserService {
                 return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Das Profil konnte nicht gespeichert werden.' });
             }
 
-            await this.db.insert(userProfile)
+            const [saved] = await this.db.insert(userProfile)
                 .values({ userId, ...profile })
                 .onConflictDoUpdate({
                     target: userProfile.userId,
                     set: profile,
-                });
+                }).returning({ bio: userProfile.bio, accentColor: userProfile.accentColor, birthday: userProfile.birthday });
+            if (!saved) return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Das Profil konnte nicht gespeichert werden.' });
+            savedProfile = saved;
         } catch {
             return err({ status: 500, code: 'INTERNAL_ERROR', message: 'Das Profil konnte nicht gespeichert werden.' });
         }
 
         await this.publishProfileChanged(userId);
-        return ok(profile);
-    }
-
-    async updateBirthday(userId: string, birthday: string | null) {
-        if (!validBirthday(birthday)) return err({ status: 400 as const, code: 'BAD_REQUEST' as const, message: 'Das Geburtsdatum ist ungültig.' });
-        try {
-            const existing = await this.getUserById(userId);
-            if (!existing.ok) return err({ status: 400 as const, code: 'BAD_REQUEST' as const, message: 'Benutzer nicht gefunden.' });
-            await this.db.insert(userProfile).values({ userId, birthday })
-                .onConflictDoUpdate({ target: userProfile.userId, set: { birthday } });
-        } catch {
-            return err({ status: 500 as const, code: 'INTERNAL_ERROR' as const, message: 'Das Geburtsdatum konnte nicht gespeichert werden.' });
-        }
-        await this.publishProfileChanged(userId);
-        return ok(undefined);
+        return ok(savedProfile);
     }
 
     private async publishProfileChanged(userId: string): Promise<void> {

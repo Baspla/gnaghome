@@ -35,20 +35,6 @@ export class SteamService {
         await this.publishSettingsChanged(userId);
         return ok({ connected: true, steamId: profile.steamId, displayName: profile.name });
     }
-    async linkId(userId: string, steamId: string) {
-        if (!/^\d{17}$/.test(steamId)) return err({ status: 400 as const, code: 'BAD_REQUEST' as const, message: 'Bitte gib eine gültige Steam-ID ein.' });
-        try {
-            const [claimed] = await this.db.select({ userId: steamAccount.userId }).from(steamAccount).where(eq(steamAccount.steamId, steamId)).limit(1);
-            if (claimed && claimed.userId !== userId) return err({ status: 409 as const, code: 'CONFLICT' as const, message: 'Dieses Steam-Konto ist bereits mit einem anderen Konto verknüpft.' });
-            const now = new Date();
-            await this.db.insert(steamAccount).values({ userId, steamId, displayName: null, createdAt: now, updatedAt: now })
-                .onConflictDoUpdate({ target: steamAccount.userId, set: { steamId, displayName: null, updatedAt: now } });
-        } catch {
-            return err({ status: 500 as const, code: 'INTERNAL_ERROR' as const, message: 'Das Steam-Konto konnte nicht verknüpft werden.' });
-        }
-        await this.publishSettingsChanged(userId);
-        return ok(undefined);
-    }
     async unlink(userId: string) {
         await this.db.update(steamAccount).set({ steamId: null, displayName: null, updatedAt: new Date() }).where(eq(steamAccount.userId, userId));
         await this.publishSettingsChanged(userId);

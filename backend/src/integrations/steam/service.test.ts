@@ -17,12 +17,6 @@ describe('SteamService account linking', () => {
     });
     afterEach(() => database.close());
 
-    it('imports a Steam ID without looking up the provider and rejects duplicates', async () => {
-        expect((await service.linkId('one', '76561198066260876')).ok).toBe(true);
-        expect(await service.linkId('two', '76561198066260876')).toMatchObject({ ok: false, error: { status: 409 } });
-        expect(lookup).not.toHaveBeenCalled();
-    });
-
     it('requires confirmation before replacing an account, then allows a confirmed switch', async () => {
         expect((await service.link('one', 'first')).ok).toBe(true);
         expect(await service.link('one', 'second')).toMatchObject({ ok: false, error: { status: 409 } });

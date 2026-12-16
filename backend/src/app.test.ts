@@ -38,9 +38,7 @@ function makeTestApp() {
         userService: {
             getUserAsUser,
             listUsers: async () => [],
-            resolveOAuthAccountId: async () => ok('user-1'),
-            updateBirthday: async () => ok(undefined),
-            updateProfile: async (_userId, profile) => ok(profile),
+            updateProfile: async (_userId, profile) => ok({ ...profile, birthday: profile.birthday ?? null }),
         },
         activityFeedService: { getFeed: getActivityFeed },
         expenseService: {} as AppDependencies['expenseService'],
@@ -72,7 +70,6 @@ function makeTestApp() {
         steamService: {
             getSettings: async () => ({ connected: false, steamId: null, displayName: null }),
             link: async () => ok({ connected: true, steamId: '7656119', displayName: 'Ada' }),
-            linkId: async () => ok(undefined),
             unlink: async () => ok(undefined),
         },
         discordService: {

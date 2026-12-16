@@ -31,9 +31,8 @@ export function createServices(
     vapid: VapidConfig = {},
     publicHostname = 'http://localhost:5173',
     steamApiKey = '',
-    oauthProviderId = 'generic-oauth',
 ) {
-    const users = new UserService(db, broadcast, undefined, oauthProviderId);
+    const users = new UserService(db, broadcast);
     const activityFeed = new ActivityFeedService(db, broadcast);
     const notifications = new NotificationsService(db, createWebPushSender(vapid), undefined, broadcast);
     const discussions = new DiscussionsService(db, broadcast, notifications);

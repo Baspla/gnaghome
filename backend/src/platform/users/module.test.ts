@@ -75,7 +75,13 @@ describe('users HTTP module', () => {
             method: 'PUT', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ bio: '', accentColor: '#123456', birthday }),
         }));
-        expect((await save('1999-10-05')).status).toBe(200);
+        const saved = await save('1999-10-05');
+        expect(saved.status).toBe(200);
+        expect(await saved.json()).toMatchObject({ birthday: '1999-10-05' });
+        const loaded = await app().handle(new Request('http://localhost/users/me'));
+        expect(await loaded.json()).toMatchObject({ birthday: '1999-10-05' });
+        const unchanged = await app().handle(new Request('http://localhost/users/me', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bio: '', accentColor: '#123456' }) }));
+        expect(await unchanged.json()).toMatchObject({ birthday: '1999-10-05' });
         expect(await service.getRedactedUserById('viewer')).toMatchObject({ ok: true, value: { birthday: '1999-10-05' } });
         expect((await save('1999-02-29')).status).toBe(400);
         expect((await save(null)).status).toBe(200);
@@ -90,7 +96,7 @@ describe('users HTTP module', () => {
         }));
 
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual({ bio: 'My bio', accentColor: '#345678' });
+        expect(await response.json()).toEqual({ bio: 'My bio', accentColor: '#345678', birthday: null });
         expect(await service.getRedactedUserById('viewer')).toMatchObject({
             ok: true, value: { bio: 'My bio', accentColor: '#345678' },
         });

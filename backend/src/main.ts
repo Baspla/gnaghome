@@ -37,7 +37,7 @@ const services = createServices(database.db, broadcast, env.FILES_DIRECTORY, {
     publicKey: env.VAPID_PUBLIC_KEY,
     privateKey: env.VAPID_PRIVATE_KEY,
     subject: env.VAPID_SUBJECT,
-}, env.HOSTNAME, env.STEAM_API_KEY, env.OAUTH_PROVIDER_ID);
+}, env.HOSTNAME, env.STEAM_API_KEY);
 const {
     users: userService,
     activityFeed: activityFeedService,

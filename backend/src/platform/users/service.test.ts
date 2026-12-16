@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createDatabase } from '../../db/connection';
 import { UserService } from './service';
 import { user, userProfile } from './schema';
-import { account } from '../auth/schema';
 
 describe('UserService', () => {
     let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -16,22 +15,6 @@ describe('UserService', () => {
     });
 
     afterEach(() => database.close());
-
-    it('resolves OAuth account IDs for the configured provider and rejects ambiguous matches', async () => {
-        await database.db.insert(user).values([
-            { id: 'local-1', name: 'One', email: 'one@example.test' },
-            { id: 'local-2', name: 'Two', email: 'two@example.test' },
-        ]);
-        await database.db.insert(account).values([
-            { id: 'a', userId: 'local-1', accountId: 'external', providerId: 'gnagplus', issuer: 'issuer-1' },
-            { id: 'b', userId: 'local-2', accountId: 'external', providerId: 'other', issuer: 'issuer-2' },
-        ]);
-        const oauthUsers = new UserService(database.db, broadcast, () => new Date(), 'gnagplus');
-        expect(await oauthUsers.resolveOAuthAccountId('external')).toEqual({ ok: true, value: 'local-1' });
-        expect(await oauthUsers.resolveOAuthAccountId('missing')).toMatchObject({ ok: false, error: { status: 404 } });
-        await database.db.insert(account).values({ id: 'c', userId: 'local-2', accountId: 'external', providerId: 'gnagplus', issuer: 'issuer-3' });
-        expect(await oauthUsers.resolveOAuthAccountId('external')).toMatchObject({ ok: false, error: { status: 409 } });
-    });
 
     it('returns profile fields including creation time without exposing private user fields', async () => {
         const createdAt = new Date('2025-12-31T23:00:00.000Z');
@@ -101,7 +84,7 @@ describe('UserService', () => {
             accentColor: '#A1B2C3',
         });
 
-        expect(result).toEqual({ ok: true, value: { bio: 'A new bio', accentColor: '#a1b2c3' } });
+        expect(result).toEqual({ ok: true, value: { bio: 'A new bio', accentColor: '#a1b2c3', birthday: null } });
         expect(await service.getRedactedUserById('user-1')).toMatchObject({
             ok: true,
             value: { bio: 'A new bio', accentColor: '#a1b2c3' },
@@ -116,14 +99,6 @@ describe('UserService', () => {
             occurredAt: expect.any(String),
         }));
         expect(broadcast.mock.calls[0]?.[1]).not.toHaveProperty('data');
-    });
-
-    it('stores valid birthdays and rejects impossible dates', async () => {
-        await database.db.insert(user).values({ id: 'user-1', name: 'User', email: 'user@example.test' });
-        expect((await service.updateBirthday('user-1', '1999-10-05')).ok).toBe(true);
-        expect(await service.getRedactedUserById('user-1')).toMatchObject({ ok: true, value: { birthday: '1999-10-05' } });
-        expect(await service.updateBirthday('user-1', '1999-02-29')).toMatchObject({ ok: false, error: { status: 400 } });
-        expect(await service.getRedactedUserById('user-1')).toMatchObject({ ok: true, value: { birthday: '1999-10-05' } });
     });
 
     it('rejects overlong bios and invalid colors without changing the profile', async () => {
