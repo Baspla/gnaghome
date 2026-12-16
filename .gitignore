@@ -39,3 +39,4 @@ sqlite.db
 *.db-wal
 
 .clinerules
+.codex
