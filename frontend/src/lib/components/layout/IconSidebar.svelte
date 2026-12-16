@@ -2,6 +2,7 @@
     import IconSidebarElement from "./IconSidebarElement.svelte";
     import UserControlPanel from "./UserControlPanel.svelte";
     import Activity from "@lucide/svelte/icons/activity";
+    import House from "@lucide/svelte/icons/house";
     import Camera from "@lucide/svelte/icons/camera";
     import BookOpen from "@lucide/svelte/icons/book-open";
     import ChartNoAxesCombined from "@lucide/svelte/icons/chart-no-axes-combined";
@@ -19,7 +20,11 @@
         aria-label="Primary navigation"
         class="flex min-w-0 flex-1 items-center justify-start gap-2 overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden md:min-h-0 md:flex-col md:items-center md:gap-3 md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain"
     >
-        <IconSidebarElement href="/" label="Aktivitäten">
+        <IconSidebarElement href="/" label="Startseite">
+            <House class="h-5 w-5" />
+        </IconSidebarElement>
+
+        <IconSidebarElement href="/activity" label="Aktivitäten">
             <Activity class="h-5 w-5" />
         </IconSidebarElement>
 
