@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import type { PageProps } from './$types';
-    import { api } from '$lib/api';
+    import { profileApi } from '$lib/api';
     import { getGatewayManager } from '$lib/gateway/gateway-context.svelte';
     import ProfilePicture from '$lib/components/ProfilePicture.svelte';
     import InlineText from '$lib/components/InlineText.svelte';
@@ -23,7 +23,7 @@
 
     async function refreshProfile() {
         try {
-            const response = await api.users({ id: data.profile.id }).get();
+            const response = await profileApi({ id: data.profile.id }).get();
             if (!response.error && response.data) {
                 refreshedProfile = {
                     id: data.profile.id,

@@ -16,7 +16,7 @@
     import Link from "@lucide/svelte/icons/link";
     import ListChecks from "@lucide/svelte/icons/list-checks";
     import Webhook from "@lucide/svelte/icons/webhook";
-    import { api } from "$lib/api";
+    import { api, profileApi } from "$lib/api";
     import Button from '$lib/components/Button.svelte';
     import EmojiPicker from '$lib/components/EmojiPicker.svelte';
     import { Popover } from '@skeletonlabs/skeleton-svelte';
@@ -71,7 +71,7 @@
         if (profileDirty || profileSaving) return;
         const request = ++profileRequest;
         try {
-            const response = await api.users.me.get();
+            const response = await profileApi.me.get();
             if (request !== profileRequest || profileDirty || profileSaving) return;
             if (response.error || !response.data) throw new Error('Profil konnte nicht geladen werden.');
             profileBirthday = response.data.birthday ?? '';
@@ -93,7 +93,7 @@
         profileError = null;
         profileSuccess = null;
         try {
-            const response = await api.users.me.put({ bio: profileBio, accentColor: profileAccentColor, birthday: profileBirthday || null });
+            const response = await profileApi.me.put({ bio: profileBio, accentColor: profileAccentColor, birthday: profileBirthday || null });
             if (response.error || !response.data) throw new Error('Profil konnte nicht gespeichert werden.');
             profileBirthday = response.data.birthday ?? '';
             profileBio = response.data.bio ?? '';
