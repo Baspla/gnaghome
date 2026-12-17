@@ -11,7 +11,7 @@ describe('activity sessions', () => {
         ];
         const result = deriveSessions(rows);
         expect(result).toHaveLength(2);
-        expect(result.find(s => s.userId === 'a')).toMatchObject({ start: 0, end: 600000, users: ['Ben'] });
+        expect(result.find(s => s.userId === 'a')).toMatchObject({ start: 0, end: 600000, users: [{ id: 'b', name: 'Ben', image: null }] });
     });
     it('does not bridge a missing cycle or different voice channels', () => {
         const rows = [0, 600000].map(cycleAt => ({ userId: 'a', userName: 'Ada', kind: 'voice', cycleAt, data: '{"serverId":"1","channelId":"2","channelName":"Lobby"}' }));

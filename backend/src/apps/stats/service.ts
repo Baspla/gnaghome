@@ -5,6 +5,8 @@ import { user } from '../../platform/users/schema';
 import { deriveSessions, type Session } from './derive';
 import { shiftDay, startOfDay } from './dates';
 import { currentGroups } from './current';
+import { dailyTotals } from './weekly';
+import type { StatsUser } from './derive';
 
 export class StatsService {
     private cache = new Map<string, { expires: number; sessions: Session[] }>();
@@ -14,7 +16,7 @@ export class StatsService {
         const key = `${start}:${end}`;
         const cached = this.cache.get(key);
         if (cached && cached.expires > Date.now()) return cached.sessions;
-        const rows = await this.db.select({ userId: snapshot.userId, userName: user.name, kind: snapshot.kind, cycleAt: snapshot.cycleAt, data: snapshot.data })
+        const rows = await this.db.select({ userId: snapshot.userId, userName: user.name, userImage: user.image, kind: snapshot.kind, cycleAt: snapshot.cycleAt, data: snapshot.data })
             .from(snapshot).innerJoin(user, eq(snapshot.userId, user.id))
             .where(and(inArray(snapshot.provider, ['steam', 'discord']), gte(snapshot.cycleAt, start), lt(snapshot.cycleAt, end)));
         const sessions = deriveSessions(rows);
@@ -27,7 +29,7 @@ export class StatsService {
             .where(and(inArray(cycle.provider, ['steam', 'discord']), lte(cycle.cycleAt, Date.now())))
             .orderBy(desc(cycle.cycleAt), desc(cycle.observedAt)).limit(1);
         if (!latest) return { observedAt: null, chatting: [], playing: [] };
-        const rows = await this.db.select({ userId: snapshot.userId, userName: user.name, kind: snapshot.kind, cycleAt: snapshot.cycleAt, data: snapshot.data })
+        const rows = await this.db.select({ userId: snapshot.userId, userName: user.name, userImage: user.image, kind: snapshot.kind, cycleAt: snapshot.cycleAt, data: snapshot.data })
             .from(snapshot).innerJoin(user, eq(snapshot.userId, user.id))
             .where(and(inArray(snapshot.provider, ['steam', 'discord']), eq(snapshot.cycleAt, latest.cycleAt)));
         return { observedAt: new Date(latest.observedAt).toISOString(), ...currentGroups(rows) };
@@ -38,11 +40,11 @@ export class StatsService {
         const weekDay = shiftDay(week, -((weekDate.getUTCDay() + 6) % 7));
         const weekStart = startOfDay(weekDay, timezone);
         const [daySessions, weekSessions, current] = await Promise.all([this.sessions(dayStart, startOfDay(shiftDay(day, 1), timezone)), this.sessions(weekStart, startOfDay(shiftDay(weekDay, 7), timezone)), this.current()]);
-        const games = new Map<string, { title: string; minutes: number }>();
+        const games = new Map<string, { title: string; minutes: number; users: Map<string, StatsUser> }>();
         let gameMinutes = 0, voiceMinutes = 0;
         for (const s of weekSessions) {
             const minutes = (s.end - s.start) / 60_000;
-            if (s.kind === 'game') { gameMinutes += minutes; const item = games.get(s.key) ?? { title: s.title, minutes: 0 }; item.minutes += minutes; games.set(s.key, item); }
+            if (s.kind === 'game') { gameMinutes += minutes; const item = games.get(s.key) ?? { title: s.title, minutes: 0, users: new Map<string, StatsUser>() }; item.minutes += minutes; item.users.set(s.userId, { id: s.userId, name: s.userName, image: s.userImage }); games.set(s.key, item); }
             else voiceMinutes += minutes;
         }
         const pairs = new Map<string, { users: string[]; minutes: number }>();
@@ -59,6 +61,6 @@ export class StatsService {
         }
         return { day, week: weekDay, maxPastDays, current,
             sessions: daySessions.map(({ key: _key, start, end, ...s }) => ({ ...s, start: new Date(start).toISOString(), end: new Date(end).toISOString() })),
-            weekly: { gameMinutes, voiceMinutes, topGames: [...games.values()].sort((a,b) => b.minutes - a.minutes), topPairs: [...pairs.values()].sort((a,b) => b.minutes - a.minutes) } };
+            weekly: { gameMinutes, voiceMinutes, daily: dailyTotals(weekSessions, weekDay, timezone), topGames: [...games.values()].sort((a,b) => b.minutes - a.minutes).map(item => ({ title: item.title, minutes: item.minutes, users: [...item.users.values()] })), topPairs: [...pairs.values()].sort((a,b) => b.minutes - a.minutes) } };
     }
 }

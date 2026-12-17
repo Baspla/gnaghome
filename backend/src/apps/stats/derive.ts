@@ -1,5 +1,6 @@
-export type Observation = { userId: string | null; userName: string | null; kind: string; cycleAt: number; data: string };
-export type Session = { id: string; userId: string; userName: string; kind: 'game' | 'voice'; title: string; key: string; start: number; end: number; users: string[] };
+export type StatsUser = { id: string; name: string; image: string | null };
+export type Observation = { userImage?: string | null; userId: string | null; userName: string | null; kind: string; cycleAt: number; data: string };
+export type Session = { id: string; userId: string; userName: string; userImage: string | null; kind: 'game' | 'voice'; title: string; key: string; start: number; end: number; users: StatsUser[] };
 const interval = 300_000;
 
 /** Each observation covers at most its five-minute sampling interval. Missing samples remain gaps. */
@@ -15,7 +16,7 @@ export function deriveSessions(rows: Observation[]): Session[] {
         if (row.kind === 'voice' && (typeof data.serverId !== 'string' || typeof data.channelId !== 'string')) continue;
         const groupKey = JSON.stringify([row.userId, row.kind, key]);
         const sessions = groups.get(groupKey) ?? [];
-        sessions.push({ id: groupKey + ':' + row.cycleAt, userId: row.userId, userName: row.userName, kind: row.kind, title, key, start: row.cycleAt, end: row.cycleAt + interval, users: [] });
+        sessions.push({ id: groupKey + ':' + row.cycleAt, userId: row.userId, userName: row.userName, userImage: row.userImage ?? null, kind: row.kind, title, key, start: row.cycleAt, end: row.cycleAt + interval, users: [] });
         groups.set(groupKey, sessions);
     }
     const result: Session[] = [];
@@ -27,6 +28,6 @@ export function deriveSessions(rows: Observation[]): Session[] {
             else { current = item; result.push(current); }
         }
     }
-    for (const session of result) session.users = [...new Set(result.filter(other => other.userId !== session.userId && other.kind === session.kind && other.key === session.key && other.start < session.end && other.end > session.start).map(other => other.userName))].sort();
+    for (const session of result) session.users = [...new Map(result.filter(other => other.userId !== session.userId && other.kind === session.kind && other.key === session.key && other.start < session.end && other.end > session.start).map(other => [other.userId, { id: other.userId, name: other.userName, image: other.userImage }])).values()].sort((a, b) => a.name.localeCompare(b.name));
     return result;
 }
