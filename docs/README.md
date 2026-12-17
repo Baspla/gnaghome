@@ -4,6 +4,7 @@
 - [Product](product/): product direction, roadmap, and feature notes. Some notes include research, implementation progress, and open proposals; check their headings and status before treating them as current behavior.
 - [Guides](guides/): practical commands and procedures. The root [README](../README.md) covers setup and deployment.
 - [Frontend technical debt survey](frontend-technical-debt.md) groups source-linked findings by area and priority, with suggested fixes and verification criteria.
+- [Backend technical debt survey](backend-technical-debt.md) lists prioritized findings, reproductions and regression tests for follow-up work.
 - [Backlog](backlog.md): actionable issues found during other work, for a focused later task.
 
 Keep documentation useful and current. Record confirmed decisions separately from proposals within a page, and update or remove superseded guidance. There is no required template or plan for routine work.
