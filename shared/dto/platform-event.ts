@@ -135,6 +135,12 @@ export const DiscordSettingsChangedEventSchema = t.Object({
 });
 export type DiscordSettingsChangedEvent = typeof DiscordSettingsChangedEventSchema.static;
 
+export const StatsSettingsChangedEventSchema = t.Object({ ...EventBaseSchema, type: t.Literal('stats.settings.changed') });
+export type StatsSettingsChangedEvent = typeof StatsSettingsChangedEventSchema.static;
+
+export const StatsChangedEventSchema = t.Object({ ...EventBaseSchema, type: t.Literal('stats.changed') });
+export type StatsChangedEvent = typeof StatsChangedEventSchema.static;
+
 export const WebhooksChangedEventSchema = t.Object({
     ...EventBaseSchema,
     type: t.Literal('webhooks.changed'),
@@ -163,6 +169,8 @@ export const PlatformEventSchema = t.Union([
     SteamSettingsChangedEventSchema,
     AniListUserStatsChangedEventSchema,
     DiscordSettingsChangedEventSchema,
+    StatsChangedEventSchema,
+    StatsSettingsChangedEventSchema,
     WebhooksChangedEventSchema,
 ]);
 
@@ -189,5 +197,7 @@ export const PLATFORM_EVENT_TYPES = [
     'steam.settings.changed',
     'anilist.user-stats.changed',
     'discord.settings.changed',
+    'stats.changed',
+    'stats.settings.changed',
     'webhooks.changed',
 ] as const satisfies readonly PlatformEvent['type'][];

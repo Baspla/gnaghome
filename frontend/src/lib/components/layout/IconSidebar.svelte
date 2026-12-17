@@ -44,7 +44,7 @@
             <BookOpen class="h-5 w-5" />
         </IconSidebarElement>
 
-        <IconSidebarElement href="/stats" label="Stats" disabled>
+        <IconSidebarElement href="/stats" label="Statistiken">
             <ChartNoAxesCombined class="h-5 w-5" />
         </IconSidebarElement>
 

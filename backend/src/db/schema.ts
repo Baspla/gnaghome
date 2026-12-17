@@ -15,3 +15,5 @@ export * from '../integrations/anilist/schema';
 export * from '../integrations/steam/schema';
 export * from '../integrations/discord/schema';
 export * from '../platform/external-user-activity/schema';
+
+export * from '../apps/stats/settings-schema';

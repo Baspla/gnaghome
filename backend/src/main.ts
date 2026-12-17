@@ -119,6 +119,8 @@ const app = createApp({
     anilistService: aniListService,
     steamService: steamService,
     discordService: services.discord,
+    statsService: services.stats,
+    statsSettings: services.statsSettings,
     databaseOverview: new DatabaseOverviewService(database.db),
     tasksService: tasksService,
     webhooksService,

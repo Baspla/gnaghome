@@ -65,4 +65,18 @@ describe('ExternalUserActivityService', () => {
         expect(canonicalCycleAt(899_999)).toBe(600_000);
         expect(() => canonicalCycleAt(Number.NaN)).toThrow('Activity timestamp must be finite');
     });
+
+    it('invalidates stats for each cycle, including empty observations', async () => {
+        const events: unknown[] = [];
+        let changes = 0;
+        const publish = async (...args: unknown[]) => { events.push(args); return { ok: true as const, value: null }; };
+        service = new ExternalUserActivityService(db as never, () => `id-${++nextId}`, publish, () => changes++);
+        const input = { provider: 'steam', sourceAccountId: 'a', observedAt: new Date(300_000), status: 'complete' as const,
+            snapshots: [{ kind: 'game' as const, externalId: 'g', data: { name: 'Game' } }] };
+        await service.ingestCycle(input);
+        await service.ingestCycle({ ...input, observedAt: new Date(600_000), snapshots: [] });
+        expect(events).toHaveLength(2);
+        expect(changes).toBe(2);
+        expect(events[0]).toMatchObject([['public'], { type: 'stats.changed', action: 'UPDATED', entityId: 'stats' }]);
+    });
 });

@@ -1,6 +1,10 @@
 import type { AppDatabase } from '../../db/connection';
 import { sql } from 'drizzle-orm';
 import { externalActivityCycleStatus, externalActivitySnapshot } from './schema';
+import type { BroadcastPublisher } from '../realtime/service';
+import { createLogger } from '../../lib/logger';
+
+const logger = createLogger('external-user-activity');
 
 export const EXTERNAL_ACTIVITY_CYCLE_MS = 5 * 60 * 1000;
 export function canonicalCycleAt(timestamp: number): number {
@@ -25,7 +29,7 @@ export interface IngestCycleInput {
 
 /** Persists provider observations against a shared UTC five-minute cycle. Repeated observations are ignored by provider identity. */
 export class ExternalUserActivityService {
-    constructor(private readonly db: AppDatabase, private readonly id: () => string = () => crypto.randomUUID()) {}
+    constructor(private readonly db: AppDatabase, private readonly id: () => string = () => crypto.randomUUID(), private readonly broadcast?: BroadcastPublisher, private readonly onChange?: () => void) {}
 
     async ingestCycle(input: IngestCycleInput) {
         const observedAt = input.observedAt.getTime();
@@ -58,6 +62,13 @@ export class ExternalUserActivityService {
                 inserted += result.length;
             }
         });
+        this.onChange?.();
+        if (this.broadcast) {
+            try {
+                const result = await this.broadcast(['public'], { id: crypto.randomUUID(), occurredAt: new Date().toISOString(), type: 'stats.changed', action: 'UPDATED', entityId: 'stats' });
+                if (!result.ok) logger.warn('Stats invalidation failed', { error: result.error.message });
+            } catch (error) { logger.warn('Stats invalidation failed', { error: String(error) }); }
+        }
         return { cycleAt, inserted, received: input.snapshots.length };
     }
 }

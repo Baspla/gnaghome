@@ -30,6 +30,7 @@
     import Database from "@lucide/svelte/icons/database";
     import ScheduledTasksSettings from "./ScheduledTasksSettings.svelte";
     import WebhookAdminSettings from "./WebhookAdminSettings.svelte";
+    import StatsAdminSettings from "./StatsAdminSettings.svelte";
     import { getGatewayManager } from "$lib/gateway/gateway-context.svelte";
     import { getCustomEmojis, refreshCustomEmojis } from "$lib/custom-emoji-catalog.svelte";
 
@@ -44,7 +45,7 @@
         { id: "integrations", label: "Integrationen", icon: Link },
     ];
     type AdminUser = { id: string; name: string; email: string; image: string | null };
-    type AdminSection = "users" | "custom-emojis" | "callit" | "scheduled-tasks" | "webhooks" | "database";
+    type AdminSection = "users" | "custom-emojis" | "callit" | "stats" | "scheduled-tasks" | "webhooks" | "database";
     let activeSection = $state<SettingsSection | AdminSection>("profile");
     let adminUsers = $state<AdminUser[]>([]);
     let adminUsersLoading = $state(false);
@@ -292,6 +293,9 @@
                     <TrendingUp class="h-4 w-4" />
                     Call it
                 </Button>
+                <Button variant="unstyled" type="button" aria-pressed={activeSection === "stats"}
+                    class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm {activeSection === 'stats' ? 'bg-primary-500 text-primary-contrast-500' : 'hover:bg-surface-100 hover:text-surface-contrast-100'}"
+                    onclick={() => selectSection("stats")}><TrendingUp class="h-4 w-4" />Statistiken</Button>
                 <Button variant="unstyled" type="button" aria-pressed={activeSection === "database"}
                     class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm {activeSection === 'database' ? 'bg-primary-500 text-primary-contrast-500' : 'hover:bg-surface-100 hover:text-surface-contrast-100'}"
                     onclick={() => selectSection("database")}><Database class="h-4 w-4" />Datenbank</Button>
@@ -428,6 +432,8 @@
             </div>
         {:else if activeSection === "callit"}
             <CallItAdminSettings />
+        {:else if activeSection === "stats" && user?.isAdmin}
+            <StatsAdminSettings />
         {:else if activeSection === "database" && user?.isAdmin}
             <DatabaseSettings />
         {:else if activeSection === "scheduled-tasks"}

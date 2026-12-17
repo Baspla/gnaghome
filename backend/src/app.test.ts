@@ -67,6 +67,8 @@ function makeTestApp() {
             getProfileStatistics: async () => ok({ connected: false, username: null, siteUrl: null, statistics: [] }),
             listFeedActivities: async () => ok({ items: [], hasMore: false }),
         },
+        statsService: {} as never,
+        statsSettings: {} as never,
         steamService: {
             getSettings: async () => ({ connected: false, steamId: null, displayName: null }),
             link: async () => ok({ connected: true, steamId: '7656119', displayName: 'Ada' }),

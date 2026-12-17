@@ -23,6 +23,8 @@ import { SteamService } from './integrations/steam/service';
 import { SteamClient } from './integrations/steam/client';
 import { ExternalUserActivityService } from './platform/external-user-activity';
 import { DiscordService } from './integrations/discord/service';
+import { StatsService } from './apps/stats/service';
+import { StatsSettingsService } from './apps/stats/settings';
 
 export function createServices(
     db: AppDatabase,
@@ -45,9 +47,11 @@ export function createServices(
         broadcast,
     );
     const anilist = new AniListService(db, undefined, broadcast, undefined, webhooks);
-    const externalUserActivity = new ExternalUserActivityService(db);
+    const stats = new StatsService(db);
+    const externalUserActivity = new ExternalUserActivityService(db, undefined, broadcast, () => stats.invalidate());
     const steam = new SteamService(db, new SteamClient(steamApiKey), externalUserActivity, broadcast);
     const discord = new DiscordService(db, broadcast);
+    const statsSettings = new StatsSettingsService(db, broadcast);
     const files = new FilesService(db, new LocalFileStorage(filesDirectory));
     const customEmoji = new CustomEmojiService(db, files, broadcast);
     let crewnow!: CrewNowService;
@@ -91,5 +95,5 @@ export function createServices(
         }
     });
 
-    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, steam, discord, externalUserActivity, tasks, notifications, webhooks };
+    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, steam, discord, externalUserActivity, tasks, notifications, webhooks, stats, statsSettings };
 }

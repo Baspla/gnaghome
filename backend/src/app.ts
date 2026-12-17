@@ -17,6 +17,7 @@ import { createExpenseModule } from './apps/expenses/module';
 import { createAniListModule } from './integrations/anilist/module';
 import { createSteamModule } from './integrations/steam/module';
 import { createDiscordModule } from './integrations/discord/module';
+import { createStatsModule } from './apps/stats/module';
 import { createDatabaseOverviewModule } from './platform/database/module';
 import { createTasksModule } from './platform/tasks/module';
 import { createWebhooksModule } from './platform/webhooks/module';
@@ -82,6 +83,8 @@ export type AppDependencies = {
     anilistService: AniListServiceDependency;
     steamService: SteamServiceDependency;
     discordService: DiscordServiceDependency;
+    statsService: import('./apps/stats/service').StatsService;
+    statsSettings: import('./apps/stats/settings').StatsSettingsService;
     databaseOverview: Pick<import('./platform/database/service').DatabaseOverviewService, 'listTables'>;
     tasksService: TasksServiceDependency;
     webhooksService: WebhooksServiceDependency;
@@ -146,6 +149,7 @@ export function createApp(dependencies: AppDependencies) {
                         .use(createAniListModule(authMiddleware, dependencies.anilistService))
                         .use(createSteamModule(authMiddleware, dependencies.steamService))
                         .use(createDiscordModule(authMiddleware, dependencies.discordService))
+                        .use(createStatsModule(authMiddleware, dependencies.statsService, dependencies.statsSettings))
                         .use(createDatabaseOverviewModule(authMiddleware, dependencies.databaseOverview))
                         .use(createTasksModule(authMiddleware, dependencies.tasksService))
                         .use(createWebhooksModule(authMiddleware, dependencies.webhooksService))
