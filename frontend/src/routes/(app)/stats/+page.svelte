@@ -229,11 +229,11 @@
                 >
                     <div class="relative min-w-[42rem] [--people-width:7rem] sm:[--people-width:10rem]">
                         {#if date === today}
-                            <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 left-(--people-width) z-20">
+                            <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-1.5 left-(--people-width) z-20">
                                 <div class="absolute top-6 bottom-0 w-px bg-primary-500/60" style:left={percentage(now) + '%'}></div>
                             </div>
                         {/if}
-                        <div class="relative ml-(--people-width) h-8 text-xs tabular-nums text-surface-700-300" aria-hidden="true">
+                        <div class="relative mr-1.5 ml-(--people-width) h-8 text-xs tabular-nums text-surface-700-300" aria-hidden="true">
                             {#each ticks as tick, index (tick.label)}
                                 <span class={[
                                     'absolute bottom-2',
@@ -244,7 +244,7 @@
 
                         <ul class="space-y-1.5">
                             {#each rows as person (person.id)}
-                                <li class="flex min-h-14 items-stretch rounded-lg bg-surface-100-900">
+                                <li class="flex min-h-14 items-stretch rounded-lg bg-surface-100-900 pr-1.5">
                                     <div class="sticky left-0 z-10 flex w-(--people-width) shrink-0 items-center gap-2 rounded-l-lg bg-surface-100-900 px-2">
                                         <ProfilePicture userId={person.id} image={person.image} name={person.name} size="size-8 text-xs" />
                                         <Username userId={person.id} image={person.image} name={person.name} class="min-w-0 truncate text-left text-sm font-medium" />
