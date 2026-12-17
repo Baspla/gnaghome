@@ -53,6 +53,7 @@
 
 ## Development workflow
 
+- Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for commit messages: `<type>[optional scope]: <description>`. Use `feat` for features and `fix` for bug fixes; other types such as `docs`, `refactor`, and `test` are appropriate for other changes. Mark breaking changes with `!` before the colon or a `BREAKING CHANGE: <description>` footer. Add an optional body or footers after a blank line when more context is useful.
 - After using `dev` or `main` in an agent-managed worktree, release the branch when finished by switching that worktree to detached HEAD, so the branch remains available in the user's IDE and other worktrees. Preserve uncommitted changes and do not switch branches in the user's own checkout.
 - Run only non-interactive commands. Do not invoke commands that wait for user input, key presses, or interactive scrolling/paging; use non-interactive flags and bounded output instead.
 - Before changing code, inspect nearby modules, their tests, package scripts, and relevant documentation. Follow established patterns unless this task is intentionally changing them.
