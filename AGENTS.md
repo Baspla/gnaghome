@@ -53,6 +53,7 @@
 
 ## Development workflow
 
+- After using `dev` or `main` in an agent-managed worktree, release the branch when finished by switching that worktree to detached HEAD, so the branch remains available in the user's IDE and other worktrees. Preserve uncommitted changes and do not switch branches in the user's own checkout.
 - Run only non-interactive commands. Do not invoke commands that wait for user input, key presses, or interactive scrolling/paging; use non-interactive flags and bounded output instead.
 - Before changing code, inspect nearby modules, their tests, package scripts, and relevant documentation. Follow established patterns unless this task is intentionally changing them.
 - Do not add or run frontend behavior tests, locally or in CI, or place them in the backend test suite. Run the frontend check for relevant frontend changes. CI verifies the production build in Docker; run a local frontend build only to investigate build problems or when CI is unavailable and build validation is needed.
