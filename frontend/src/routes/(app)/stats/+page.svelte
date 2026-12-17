@@ -2,16 +2,29 @@
     import { onMount } from 'svelte';
     import { Popover } from 'bits-ui';
     import Button from '$lib/components/Button.svelte';
-    import ProfileAvatar from '$lib/components/ProfileAvatar.svelte';
+    import Gamepad2 from '@lucide/svelte/icons/gamepad-2';
+    import Mic from '@lucide/svelte/icons/mic';
+    import InlineText from '$lib/components/InlineText.svelte';
+    import PeriodNavigation from '$lib/components/PeriodNavigation.svelte';
+    import ProfilePicture from '$lib/components/ProfilePicture.svelte';
+    import Username from '$lib/components/Username.svelte';
     import AvatarGroup from '$lib/components/AvatarGroup.svelte';
     import CurrentGroups from '$lib/components/stats/CurrentGroups.svelte';
     import { statsApi } from '$lib/api';
     import { getGatewayManager } from '$lib/gateway/gateway-context.svelte';
     import { setPageTitle } from '$lib/utils';
 
-    type Person = { id: string; name: string; image: string | null };
-    type Session = { id: string; userId: string; userName: string; userImage: string | null; kind: 'game' | 'voice'; title: string; start: string; end: string; users: Person[] };
-    type Dashboard = { day: string; week: string; maxPastDays: number; sessions: Session[]; current: { observedAt: string | null; chatting: { title: string; users: Person[] }[]; playing: { title: string; users: Person[] }[] }; weekly: { gameMinutes: number; voiceMinutes: number; topGames: { title: string; minutes: number; users: Person[] }[]; daily: { date: string; gameMinutes: number; voiceMinutes: number }[] } };
+    type Dashboard = NonNullable<Awaited<ReturnType<typeof statsApi.dashboard.get>>['data']>;
+    type Session = Dashboard['sessions'][number];
+    type Filter = 'all' | Session['kind'];
+
+    const filters = [
+        { value: 'all', label: 'Alle', icon: undefined, color: undefined },
+        { value: 'game', label: 'Spiele', icon: Gamepad2, color: 'text-primary-700-300' },
+        { value: 'voice', label: 'Sprachchat', icon: Mic, color: 'text-tertiary-700-300' },
+    ] as const;
+    const tracks = ['game', 'voice'] as const;
+    const hours = ['00', '03', '06', '09', '12', '15', '18', '21', '24'];
     const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     const shift = (value: string, days: number) => { const date = new Date(`${value}T12:00:00`); date.setDate(date.getDate() + days); return localDate(date); };
     const duration = (minutes: number) => `${Math.floor(minutes / 60)} h ${Math.round(minutes % 60)} min`;
@@ -22,19 +35,50 @@
     function gameColor(title: string) {
         return colors[Math.max(0, gameTitles.indexOf(title.trim().toLocaleLowerCase())) % colors.length];
     }
-    let today = localDate(new Date());
+    const today = localDate(new Date());
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const gateway = getGatewayManager();
     let day = $state(today);
-    let week = $state(today);
-    let filter = $state<'all' | 'game' | 'voice'>('all');
+    let week = $state(shift(today, -((new Date(today + 'T12:00:00').getDay() + 6) % 7)));
+    let filter = $state<Filter>('all');
     let dashboard = $state<Dashboard | null>(null);
     let gameTitles = $derived(dashboard ? [...new Set(dashboard.sessions.filter(s => s.kind === 'game').map(s => s.title.trim().toLocaleLowerCase()))].sort() : []);
     let error = $state('');
     let loading = $state(false);
     let request = 0;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let users = $derived(dashboard ? [...new Map(dashboard.sessions.filter(s => filter === 'all' || s.kind === filter).map(s => [s.userId, { id: s.userId, name: s.userName, image: s.userImage }])).values()] : []);
+    const rows = $derived.by(() => {
+        const people = new Map<string, {
+            id: string;
+            name: string;
+            image: string | null;
+            game: Session[];
+            voice: Session[];
+        }>();
+
+        for (const session of dashboard?.sessions ?? []) {
+            if (filter !== 'all' && session.kind !== filter) continue;
+
+            const person = people.get(session.userId) ?? {
+                id: session.userId,
+                name: session.userName,
+                image: session.userImage,
+                game: [],
+                voice: [],
+            };
+            person[session.kind].push(session);
+            people.set(person.id, person);
+        }
+
+        return [...people.values()];
+    });
+    const date = $derived(dashboard?.day ?? day);
+    const dayStart = $derived(new Date(date + 'T00:00:00').getTime());
+    const dayLength = $derived(new Date(shift(date, 1) + 'T00:00:00').getTime() - dayStart);
+    const ticks = $derived(hours.map(hour => {
+        const label = hour + ':00';
+        return { label, offset: percentage(new Date(date + 'T' + label + ':00').getTime()) };
+    }));
     async function load() {
         const current = ++request;
         loading = true; error = '';
@@ -42,19 +86,22 @@
             const result = await statsApi.dashboard.get({ query: { day, week, timezone } });
             if (current !== request) return;
             if (result.error || !result.data) throw new Error();
-            dashboard = result.data as Dashboard;
+            dashboard = result.data;
         } catch { if (current === request) error = 'Die Statistiken konnten nicht geladen werden.'; }
         finally { if (current === request) loading = false; }
     }
     function changeDay(delta: number) { day = shift(day, delta); void load(); }
     function changeWeek(delta: number) { week = shift(week, delta * 7); void load(); }
-    function position(s: Session) {
-        const start = new Date(`${day}T00:00:00`).getTime();
-        const end = new Date(`${shift(day, 1)}T00:00:00`).getTime();
-        const left = Math.max(0, Math.min(100, (new Date(s.start).getTime() - start) / (end - start) * 100));
-        const right = Math.max(0, Math.min(100, (new Date(s.end).getTime() - start) / (end - start) * 100));
-        return `left:${left}%;width:${Math.max(0.5, right - left)}%`;
+    function percentage(timestamp: number) {
+        return Math.max(0, Math.min(100, (timestamp - dayStart) / dayLength * 100));
     }
+
+    function position(session: Session) {
+        const left = percentage(Date.parse(session.start));
+        const right = percentage(Date.parse(session.end));
+        return 'left:min(' + left + '%, calc(100% - 6px));width:max(6px, ' + (right - left) + '%)';
+    }
+
     function bucketHeight(value: number, values: number[]) { return value ? Math.max(8, value / Math.max(...values, 1) * 100) : 0; }
     onMount(() => {
         setPageTitle('Statistiken'); void load();
@@ -67,7 +114,7 @@
 
 <svelte:head><title>Statistiken</title></svelte:head>
 <div class="mx-auto flex max-w-7xl flex-col gap-5 p-4 md:p-6">
-    <h1 class="text-3xl font-bold">Gruppenaktivität</h1>
+    <h1 class="text-2xl font-bold sm:text-3xl">Gruppenaktivität</h1>
     {#if error}<p role="alert" class="text-error-600-400">{error}</p>{/if}
     {#if dashboard}
         <section aria-label="Aktuelle Aktivitäten" class="grid gap-4 md:grid-cols-2">
@@ -75,7 +122,18 @@
             <CurrentGroups kind="game" groups={dashboard.current.playing} />
         </section>
         <section aria-label="Wochenstatistiken" class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-xl font-semibold">Wochenübersicht</h2><div class="flex items-center gap-2"><Button variant="outlined" onclick={() => changeWeek(-1)} aria-label="Vorherige Woche">‹</Button><span>{weekLabel(dashboard.week)}</span><Button variant="outlined" onclick={() => changeWeek(1)} aria-label="Nächste Woche" disabled={shift(dashboard.week, 7) > today}>›</Button></div></div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-xl font-semibold">Wochenübersicht</h2>
+                <PeriodNavigation
+                    label="Woche auswählen"
+                    period={weekLabel(dashboard.week)}
+                    previousLabel="Vorherige Woche"
+                    nextLabel="Nächste Woche"
+                    onPrevious={() => changeWeek(-1)}
+                    onNext={() => changeWeek(1)}
+                    nextDisabled={shift(week, 7) > today}
+                />
+            </div>
             <div class="grid gap-3 md:grid-cols-3">
                 <div class="card preset-outlined-surface-200-800 bg-surface-50-950 p-5"><p>Spiel der Woche</p><p class="mt-2 text-2xl font-bold">{dashboard.weekly.topGames[0]?.title ?? 'Noch keine Daten'}</p>{#if dashboard.weekly.topGames[0]}<p class="mb-3">{duration(dashboard.weekly.topGames[0].minutes)}</p><AvatarGroup users={dashboard.weekly.topGames[0].users} />{/if}</div>
                 {#each [{ label: 'Spielzeit', key: 'gameMinutes' }, { label: 'Sprachchat', key: 'voiceMinutes' }] as metric}
@@ -87,16 +145,127 @@
                 {/each}
             </div>
         </section>
-        <section class="card preset-outlined-surface-200-800 bg-surface-50-950 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-xl font-semibold">Zeitstrahl</h2><div class="flex gap-1" aria-label="Aktivitäten filtern">{#each [['all', 'Alle'], ['game', 'Spiele'], ['voice', 'Sprachchat']] as [value, label]}<Button variant={filter === value ? 'primary' : 'outlined'} onclick={() => filter = value as typeof filter}>{label}</Button>{/each}</div><div class="flex items-center gap-2"><Button variant="outlined" onclick={() => changeDay(-1)} disabled={shift(day, -1) < shift(today, -dashboard.maxPastDays)} aria-label="Vorheriger Tag">‹</Button><span>{prettyDate(day)}</span><Button variant="outlined" onclick={() => changeDay(1)} disabled={day >= today} aria-label="Nächster Tag">›</Button></div></div>
-            <div class="mt-5 overflow-x-auto"><div class="min-w-[700px]"><div class="ml-40 flex justify-between text-xs text-surface-600-400">{#each [0, 3, 6, 9, 12, 15, 18, 21, 24] as hour}<span>{String(hour).padStart(2, '0')}:00</span>{/each}</div>
-                {#each users as person (person.id)}<div class="flex min-h-20 items-center border-t border-surface-200-800"><div class="flex w-40 shrink-0 items-center gap-2 pr-2 font-medium"><ProfileAvatar image={person.image} name={person.name} size="h-8 w-8 text-xs" /><span class="truncate">{person.name}</span></div><div class="relative h-16 flex-1 border-x border-surface-200-800">
-                    {#each dashboard.sessions.filter(s => s.userId === person.id && (filter === 'all' || s.kind === filter)) as session (session.id)}
-                        <Popover.Root><Popover.Trigger class="absolute min-w-2 cursor-pointer overflow-hidden whitespace-nowrap rounded px-1 text-left text-xs focus-visible:ring-2 focus-visible:ring-primary-500 {session.kind === 'game' ? `top-0 h-7 ${gameColor(session.title)}` : 'bottom-2 h-2 bg-tertiary-300'}" style={position(session)} aria-label={`${session.title}, ${time(session.start)} bis ${time(session.end)}`}>{#if session.kind === 'game'}<span class="block truncate">{session.title}</span>{/if}</Popover.Trigger><Popover.Portal><Popover.Content side="top" sideOffset={6} class="z-50 max-w-xs rounded-lg border border-surface-200-800 bg-surface-50-950 p-4 text-surface-950-50 shadow-xl"><h3 class="mb-2 text-lg font-bold">{session.title}</h3><div class="space-y-1 text-sm"><p>Beginn: {time(session.start)}</p><p>Ende: {time(session.end)}</p><p>Dauer: {duration((new Date(session.end).getTime() - new Date(session.start).getTime()) / 60000)}</p><div class="flex flex-wrap items-center gap-2"><span>Gemeinsam mit:</span>{#if session.users.length}<AvatarGroup users={session.users} />{:else}<span>Niemandem</span>{/if}</div></div></Popover.Content></Popover.Portal></Popover.Root>
+        <section aria-labelledby="stats-timeline-heading" class="min-w-0 rounded-xl border border-surface-200-800 bg-surface-50-950">
+            <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+                <h2 id="stats-timeline-heading" class="mr-auto text-xl font-semibold">Zeitstrahl</h2>
+                <PeriodNavigation
+                    label="Tag auswählen"
+                    period={prettyDate(dashboard.day)}
+                    previousLabel="Vorheriger Tag"
+                    nextLabel="Nächster Tag"
+                    onPrevious={() => changeDay(-1)}
+                    onNext={() => changeDay(1)}
+                    previousDisabled={shift(day, -1) < shift(today, -dashboard.maxPastDays)}
+                    nextDisabled={day >= today}
+                />
+            </header>
+
+            <div class="border-t border-surface-200-800 px-4 py-3">
+                <div role="group" aria-label="Aktivitäten filtern" class="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-surface-100-900 p-1">
+                    {#each filters as { value, label, icon: Icon, color } (value)}
+                        <Button
+                            type="button"
+                            variant="unstyled"
+                            class={[
+                                'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium',
+                                filter === value
+                                    ? 'bg-surface-50-950 text-surface-950-50 shadow-sm'
+                                    : 'text-surface-700-300 enabled:hover:bg-surface-200-800',
+                            ].join(' ')}
+                            aria-pressed={filter === value}
+                            onclick={() => filter = value}
+                        >
+                            {#if Icon}<Icon class={['size-3.5', color]} aria-hidden="true" />{/if}
+                            {label}
+                        </Button>
                     {/each}
-                </div></div>{/each}
-                {#if users.length === 0}<p class="py-8 text-center text-surface-600-400">Für diesen Tag liegen keine Aktivitäten vor.</p>{/if}
-            </div></div>
+                </div>
+            </div>
+
+            {#if rows.length}
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex (Allows keyboard users to scroll the timeline itself.) -->
+                <div
+                    role="region"
+                    aria-label="Aktivitäten im Tagesverlauf"
+                    tabindex="0"
+                    class="overflow-x-auto rounded-b-xl px-4 pb-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500"
+                >
+                    <div class="min-w-[42rem] [--people-width:7rem] sm:[--people-width:10rem]">
+                        <div class="relative ml-(--people-width) h-8 text-xs tabular-nums text-surface-700-300" aria-hidden="true">
+                            {#each ticks as tick, index (tick.label)}
+                                <span class={[
+                                    'absolute bottom-2',
+                                    index === 0 ? '' : index === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2',
+                                ]} style:left={tick.offset + '%'}>{tick.label}</span>
+                            {/each}
+                        </div>
+
+                        <ul class="space-y-1.5">
+                            {#each rows as person (person.id)}
+                                <li class="flex min-h-14 items-stretch rounded-lg bg-surface-100-900">
+                                    <div class="sticky left-0 z-10 flex w-(--people-width) shrink-0 items-center gap-2 rounded-l-lg bg-surface-100-900 px-2">
+                                        <ProfilePicture userId={person.id} image={person.image} name={person.name} size="size-8 text-xs" />
+                                        <Username userId={person.id} image={person.image} name={person.name} class="min-w-0 truncate text-left text-sm font-medium" />
+                                    </div>
+
+                                    <div class="relative my-1.5 flex flex-1 flex-col justify-center gap-1 rounded-md bg-surface-50-950">
+                                        <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-md">
+                                            {#each ticks.slice(0, -1) as tick, index (tick.label)}
+                                                {#if index % 2 === 1}
+                                                    <div class="absolute inset-y-0 bg-surface-200-800/35" style:left={tick.offset + '%'} style:right={100 - ticks[index + 1].offset + '%'}></div>
+                                                {/if}
+                                            {/each}
+                                        </div>
+
+                                        {#each tracks as kind (kind)}
+                                            {#if filter === 'all' || filter === kind}
+                                                <div class={['relative', kind === 'game' ? 'h-9' : 'h-3']}>
+                                                    {#each person[kind] as session (session.id)}
+                                                        <Popover.Root>
+                                                            <Popover.Trigger
+                                                                class={['absolute inset-y-0 cursor-pointer rounded-sm text-left text-xs font-medium focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-surface-950-50 data-[state=open]:z-10',
+                                                                    kind === 'game' ? gameColor(session.title) : 'bg-tertiary-500 text-tertiary-contrast-500']}
+                                                                style={position(session)}
+                                                                aria-label={(kind === 'game' ? 'Spiel: ' : 'Sprachchat: ') + session.title + ', ' + time(session.start) + ' bis ' + time(session.end)}
+                                                            >
+                                                                {#if kind === 'game'}
+                                                                    <span class="block truncate px-1.5"><InlineText text={session.title} /></span>
+                                                                {/if}
+                                                            </Popover.Trigger>
+                                                            <Popover.Portal>
+                                                                <Popover.Content side="top" sideOffset={8} class="z-50 w-max max-w-64 rounded-xl border border-surface-200-800 bg-surface-50-950 p-4 text-surface-950-50 shadow-xl">
+                                                                    <h3 class="wrap-anywhere font-semibold"><InlineText text={session.title} /></h3>
+                                                                    <p class="mt-1 text-sm tabular-nums text-surface-700-300">
+                                                                        {time(session.start)}–{time(session.end)} · {duration((Date.parse(session.end) - Date.parse(session.start)) / 60000)}
+                                                                    </p>
+                                                                    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-surface-200-800 pt-3 text-sm">
+                                                                        {#if session.users.length}
+                                                                            <span>Gemeinsam mit</span>
+                                                                            <AvatarGroup users={session.users} class="flex-wrap gap-y-1" />
+                                                                        {:else}
+                                                                            <span class="text-surface-700-300">Allein</span>
+                                                                        {/if}
+                                                                    </div>
+                                                                </Popover.Content>
+                                                            </Popover.Portal>
+                                                        </Popover.Root>
+                                                    {/each}
+                                                </div>
+                                            {/if}
+                                        {/each}
+                                    </div>
+                                </li>
+                            {/each}
+                        </ul>
+                    </div>
+                </div>
+            {:else}
+                <p class="px-4 py-8 text-center text-sm text-surface-700-300">
+                    Für diesen Tag liegen keine {filter === 'game' ? 'Spiele' : filter === 'voice' ? 'Sprachchat-Aktivitäten' : 'Aktivitäten'} vor.
+                </p>
+            {/if}
         </section>
-    {:else if loading}<p>Statistiken werden geladen …</p>{/if}
+    {:else if loading}
+        <p>Statistiken werden geladen …</p>
+    {/if}
 </div>
