@@ -18,18 +18,17 @@
     const isActive = $derived(page.url.pathname === href);
 </script>
 
+{#if !disabled}
 <a
-    href={disabled ? undefined : href}
+    {href}
     aria-label={label}
-    aria-disabled={disabled}
     aria-current={isActive ? "page" : undefined}
     title={label}
     class={[
         "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm transition-all hover:rounded-xl",
         {
             "bg-primary-500 text-primary-contrast-500 rounded-xl": isActive,
-            "hover:bg-primary-300 hover:text-primary-contrast-300": !isActive && !disabled,
-            "pointer-events-none opacity-50": disabled,
+            "hover:bg-primary-300 hover:text-primary-contrast-300": !isActive,
         },
     ]}
 >
@@ -39,3 +38,4 @@
         {fallbackLetter}
     {/if}
 </a>
+{/if}
