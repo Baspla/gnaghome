@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { AppDatabase } from '../../db/connection';
 import { statsSettings } from './settings-schema';
 
-export const DEFAULT_TIMELINE_DAYS = 30;
+export const DEFAULT_TIMELINE_DAYS = 1;
 export const MAX_TIMELINE_DAYS = 3650;
 
 export class StatsSettingsService {

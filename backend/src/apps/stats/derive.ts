@@ -12,8 +12,14 @@ export function deriveSessions(rows: Observation[]): Session[] {
         try { data = JSON.parse(row.data); if (!data || typeof data !== 'object') continue; } catch { continue; }
         const title = row.kind === 'game' ? data.name : data.channelName;
         if (typeof title !== 'string' || !title.trim()) continue;
-        const key = row.kind === 'game' ? title.trim().toLocaleLowerCase() : `${data.serverId}:${data.channelId}`;
-        if (row.kind === 'voice' && (typeof data.serverId !== 'string' || typeof data.channelId !== 'string')) continue;
+        if (row.kind === 'voice' && (typeof data.serverId !== 'string' || !data.serverId.trim())) continue;
+        let key = title.trim().toLocaleLowerCase();
+        if (row.kind === 'voice') {
+            const channelId = typeof data.channelId === 'string' ? data.channelId.trim() : '';
+            key = channelId
+                ? JSON.stringify([data.serverId, 'id', channelId])
+                : JSON.stringify([data.serverId, 'name', key]);
+        }
         const groupKey = JSON.stringify([row.userId, row.kind, key]);
         const sessions = groups.get(groupKey) ?? [];
         sessions.push({ id: groupKey + ':' + row.cycleAt, userId: row.userId, userName: row.userName, userImage: row.userImage ?? null, kind: row.kind, title, key, start: row.cycleAt, end: row.cycleAt + interval, users: [] });

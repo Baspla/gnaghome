@@ -6,7 +6,7 @@
 
     const gateway = getGatewayManager();
     let dirty = $state(false);
-    let days = $state(30);
+    let days = $state(1);
     let loading = $state(true);
     let saving = $state(false);
     let message = $state('');

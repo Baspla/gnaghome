@@ -41,7 +41,7 @@ describe('stats HTTP access', () => {
     });
     it('restricts setting updates to admins and validates values', async () => {
         expect((await request('/admin/settings', 'PUT', { timelineDays: 2 })).status).toBe(403);
-        expect(await (await request('/settings')).json()).toEqual({ timelineDays: 30 });
+        expect(await (await request('/settings')).json()).toEqual({ timelineDays: 1 });
         admin = true;
         expect((await request('/admin/settings', 'PUT', { timelineDays: -1 })).status).toBe(422);
         expect((await request('/admin/settings', 'PUT', { timelineDays: 1.5 })).status).toBe(422);
