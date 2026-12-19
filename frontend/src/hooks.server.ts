@@ -40,7 +40,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		// Session population failure is not critical — the app handles missing sessions
 	}
 
-	return resolve(event);
+	const response = await resolve(event);
+	// SvelteKit also emits these preload links in the HTML. Keeping the HTTP
+	// header can exceed a reverse proxy's response-header buffer on large pages.
+	if (response.headers.has('x-sveltekit-page')) response.headers.delete('link');
+	return response;
 };
 
 /** Global server-side error handler — logs to stdout */
