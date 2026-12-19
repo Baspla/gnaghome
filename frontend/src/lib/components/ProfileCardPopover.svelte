@@ -156,7 +156,7 @@
         type="button"
         aria-label={triggerType === 'avatar' ? `Profil von ${name} anzeigen` : undefined}
         class={triggerType === 'avatar'
-            ? ['inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', className]
+            ? ['inline-flex shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', className]
             : ['inline cursor-pointer appearance-none border-0 bg-transparent p-0 align-baseline text-primary-700-300 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', className]}
     >
         {#if triggerType === 'avatar'}

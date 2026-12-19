@@ -261,7 +261,7 @@
 
                                         {#each tracks as kind (kind)}
                                             {#if filter === 'all' || filter === kind}
-                                                <div class={['relative', kind === 'game' ? 'h-9' : 'h-3']}>
+                                                <div class={['relative', kind === 'game' || filter === 'voice' ? 'h-9' : 'h-3']}>
                                                     {#each person[kind] as session (session.id)}
                                                         <Popover.Root>
                                                             <Popover.Trigger
