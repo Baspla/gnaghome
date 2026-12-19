@@ -69,6 +69,8 @@
                 size="h-32 w-32 text-4xl"
             />
             <h1 class="text-3xl font-bold text-surface-950-50">{profile.name}</h1>
+            {#if profile.birthday}<p class="text-sm text-surface-600-400">Geburtstag: {profile.birthday.split('-').reverse().join('.')}</p>{/if}
+            <p class="text-sm text-surface-600-400">Beitrittsdatum: {joinedDate}</p>
             <div class="max-w-prose text-left w-full">
                 <h2 class="text-xs font-semibold uppercase tracking-wide text-surface-600-400">Bio</h2>
                 {#if profile.bio}
@@ -77,14 +79,12 @@
                     <p class="mt-1 text-sm text-surface-600-400">-</p>
                 {/if}
             </div>
-            {#if profile.birthday}<p class="text-sm text-surface-600-400">Geburtstag: {profile.birthday.split('-').reverse().join('.')}</p>{/if}
-            <p class="text-sm text-surface-600-400">Beigetreten am {joinedDate}</p>
             <CrewNowStatsCard userId={profile.id} />
-            <CallItStatsCard userId={profile.id} />
             {#key profile.id}
                 <ExpenseStatsCard userId={profile.id} />
-            <AniListStatsCard userId={profile.id} />
+                <AniListStatsCard userId={profile.id} />
             {/key}
+            <CallItStatsCard userId={profile.id} />
         </div>
     </section>
 </main>

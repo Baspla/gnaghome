@@ -32,20 +32,20 @@
             <Camera class="h-5 w-5" />
         </IconSidebarElement>
 
-        <IconSidebarElement href="/callit" label="Call it">
-            <TrendingUp class="h-5 w-5" />
+        <IconSidebarElement href="/stats" label="Statistiken">
+            <ChartNoAxesCombined class="h-5 w-5" />
         </IconSidebarElement>
 
         <IconSidebarElement href="/expenses" label="Ausgaben">
             <Wallet class="h-5 w-5" />
         </IconSidebarElement>
 
-        <IconSidebarElement href="/archive" label="Archive" disabled>
-            <BookOpen class="h-5 w-5" />
+        <IconSidebarElement href="/callit" label="Call it">
+            <TrendingUp class="h-5 w-5" />
         </IconSidebarElement>
 
-        <IconSidebarElement href="/stats" label="Statistiken">
-            <ChartNoAxesCombined class="h-5 w-5" />
+        <IconSidebarElement href="/archive" label="Archive" disabled>
+            <BookOpen class="h-5 w-5" />
         </IconSidebarElement>
 
         <IconSidebarElement href="/games" label="Games" disabled>
