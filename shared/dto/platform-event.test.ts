@@ -44,6 +44,7 @@ describe('PlatformEventSchema', () => {
 
     it('accepts each supported event type and all three actions', () => {
         const types = [
+            'dashboard.preferences.changed',
             'activity-feed.changed',
             'discussion.changed',
             'reaction.changed',

@@ -32,6 +32,7 @@ const services = createServices(database.db, broadcast, env.FILES_DIRECTORY, {
     subject: env.VAPID_SUBJECT,
 }, env.HOSTNAME, env.STEAM_API_KEY);
 const {
+    dashboardPreferences: dashboardPreferencesService,
     users: userService,
     activityFeed: activityFeedService,
     discussions: discussionsService,
@@ -128,6 +129,7 @@ const app = createApp({
     filesService,
     customEmojiService,
     crewNowService,
+    dashboardPreferencesService,
     crewNowPreferencesService,
     callitService: callItService,
     expenseService,

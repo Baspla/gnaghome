@@ -32,6 +32,7 @@ const getActivityFeed = mock<ActivityFeedService['getFeed']>(async () => ok({ it
 
 function makeTestApp() {
     return createApp({
+        dashboardPreferencesService: { getPreferences: async () => ok({ sections: [] }), updatePreferences: async (_id, sections) => ok({ sections }) },
         getSession: async () => session,
         authHandler: async () => new Response('test auth handler'),
         adminGroupName: 'admins',

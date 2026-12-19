@@ -15,6 +15,12 @@ export const PlatformEventActionSchema = t.Union([
 ]);
 export type PlatformEventAction = typeof PlatformEventActionSchema.static;
 
+export const DashboardPreferencesChangedEventSchema = t.Object({
+    ...EventBaseSchema,
+    type: t.Literal('dashboard.preferences.changed'),
+});
+export type DashboardPreferencesChangedEvent = typeof DashboardPreferencesChangedEventSchema.static;
+
 export const ActivityFeedChangedEventSchema = t.Object({
     ...EventBaseSchema,
     type: t.Literal('activity-feed.changed'),
@@ -149,6 +155,7 @@ export type WebhooksChangedEvent = typeof WebhooksChangedEventSchema.static;
 
 /** Discriminated union of thin, actionable platform events sent through Centrifugo. */
 export const PlatformEventSchema = t.Union([
+    DashboardPreferencesChangedEventSchema,
     ActivityFeedChangedEventSchema,
     DiscussionChangedEventSchema,
     ReactionChangedEventSchema,
@@ -177,6 +184,7 @@ export const PlatformEventSchema = t.Union([
 export type PlatformEvent = typeof PlatformEventSchema.static;
 
 export const PLATFORM_EVENT_TYPES = [
+    'dashboard.preferences.changed',
     'activity-feed.changed',
     'discussion.changed',
     'reaction.changed',

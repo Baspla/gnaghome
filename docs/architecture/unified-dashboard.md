@@ -1,6 +1,6 @@
 # Unified dashboard: architecture memory
 
-**Status:** Direction agreed in conversation; this is a high-level proposal, not an implementation specification. Update it when the product direction changes.
+**Status:** Product direction and architecture memory. Sections labeled current implementation describe shipped behavior; other direction and proposals are not implementation specifications. Update this document when the product direction changes.
 
 ## Product direction
 
@@ -194,3 +194,16 @@ Apps can expose whichever views suit their use cases—for example activity, ser
 Steam and Discord are integration-owned collectors. The external user activity platform owns SQLite snapshots and per-provider cycle status, distinct from the social activity feed. Each scheduled five-minute occurrence supplies its persisted scheduled time as the common cycle key, while observations retain their actual collection time. Game, voice, and voice-channel snapshots retain provider identities and source-specific details. Account links are self-attested, local-user scoped, and stored by their integrations; disconnecting stops future collection without deleting recorded history. Discord channel snapshots include all members in counts and a separate linked-user count.
 
 Previously imported snapshots and their provenance are retained, but importing gnagstats history is no longer supported. Historical gaps do not prove inactivity. The Stats dashboard reconstructs approximate sessions from five-minute observations and computes weekly totals and overlapping voice pairs. Results are cached briefly in memory and invalidated on new observations; gaps are not treated as proof of inactivity. Timeline history is restricted by an administrator setting, while weekly summaries remain available for earlier weeks. Newsletter behavior is not implemented. See the README for deployment configuration.
+
+## Home dashboard sections
+
+The authenticated home route shows a greeting and a user-configurable overview. Its initial sections are recent activities, the latest CrewNow post, the current user's existing Call it statistics, and their expense balance. Each section fetches its own authorized app API and handles loading, empty and error states independently. The Call it and expense sections reuse the existing profile statistics cards. Visible sections subscribe to relevant thin events and refetch authoritative API state on reconnect; hiding a section unmounts it and removes its listeners.
+
+Dashboard preferences are stored per user in `dashboard_preference`, exposed through authenticated `GET` and `PUT /api/v1/dashboard/preferences`, and changed through the customization dialog. The ordered list contains stable section IDs and visibility flags. Missing IDs are appended in registry order and shown by default; unknown IDs are retained so temporarily unavailable or newer sections do not lose their preferences. Reset restores the defaults for known sections. Updates publish `dashboard.preferences.changed` with entity ID `dashboard-preferences` to the affected user's channel; connected home views refetch, and reconnect does the same.
+
+To add a home section:
+
+1. Create a frontend component with a `userId: string` prop, preferably beside the owning app's presentation. Read data through that app's authorized API; add an app-owned overview operation only if its existing API is unsuitable. Do not query another app's tables directly.
+2. Add a unique, stable lowercase ID, German label and component to `frontend/src/lib/dashboard/sections.ts`. The registry order is the default, and new sections appear visible for existing users. Do not reuse retired IDs for unrelated sections.
+3. Keep requests bounded and provide loading, empty and error states. Subscribe only to events that affect the displayed entity or collection, fetch persisted state after relevant events and reconnects, and clean up listeners when unmounted. Keep private data within the owning app's backend authorization rules.
+4. Check the home page at mobile and desktop widths and run the frontend check. For new backend/shared behavior, follow the repository's focused red-green-refactor tests and relevant validation commands.

@@ -1,3 +1,4 @@
+import { createDashboardModule } from './platform/dashboard/module';
 import { Elysia } from 'elysia';
 import { cors } from '@elysiajs/cors';
 import { cookie } from '@elysiajs/cookie';
@@ -64,6 +65,7 @@ export type AppDependencies = {
     getSession: SessionResolver;
     authHandler: (request: Request) => Response | Promise<Response>;
     adminGroupName?: string;
+    dashboardPreferencesService: Pick<import('./platform/dashboard/service').DashboardPreferencesService, 'getPreferences' | 'updatePreferences'>;
     userService: UserServiceDependency;
     activityFeedService: ActivityFeedServiceDependency;
     filesService: FilesServiceDependency;
@@ -136,6 +138,7 @@ export function createApp(dependencies: AppDependencies) {
                         .get('/', () => ({ message: 'API v1' }))
                         .get('/health', () => ({ status: 'ok' }))
                         .get('/status', () => ({ status: 'online' }))
+                        .use(createDashboardModule(authMiddleware, dependencies.dashboardPreferencesService))
                         .use(createUserModule(authMiddleware, dependencies.userService))
                         .use(createDiscussionsModule(authMiddleware, dependencies.discussionsService, dependencies.canViewDiscussionTarget))
                         .use(createReactionsModule(authMiddleware, dependencies.reactionsService, dependencies.canViewReactionTarget))

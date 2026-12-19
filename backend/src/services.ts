@@ -1,3 +1,4 @@
+import { DashboardPreferencesService } from './platform/dashboard/service';
 import type { AppDatabase } from './db/connection';
 import { UserService } from './platform/users/service';
 import { ActivityFeedService } from './platform/activity-feed';
@@ -95,5 +96,5 @@ export function createServices(
         }
     });
 
-    return { users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, steam, discord, externalUserActivity, tasks, notifications, webhooks, stats, statsSettings };
+    return { dashboardPreferences: new DashboardPreferencesService(db, broadcast), users, activityFeed, discussions, reactions, files, customEmoji, crewnow, crewnowPreferences, callit, callitPreferences, expenses, anilist, steam, discord, externalUserActivity, tasks, notifications, webhooks, stats, statsSettings };
 }
