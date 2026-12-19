@@ -1,7 +1,9 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { flip } from 'svelte/animate';
+    import { prefersReducedMotion } from 'svelte/motion';
     import { page } from '$app/state';
-    import { ArrowDown, ArrowUp, Settings2 } from '@lucide/svelte';
+    import { ArrowDown, ArrowUp, Eye, EyeOff, Settings2 } from '@lucide/svelte';
     import { api } from '$lib/api';
     import Button from '$lib/components/Button.svelte';
     import InlineText from '$lib/components/InlineText.svelte';
@@ -96,9 +98,11 @@
     <ul class="divide-y divide-surface-300-700/40">
         {#each editable as item, index (item.id)}
             {@const section = dashboardSections.find((candidate) => candidate.id === item.id)}
-            <li class="flex flex-wrap items-center gap-2 py-3">
+            <li animate:flip={{ duration: prefersReducedMotion.current ? 0 : 220 }} class="flex flex-wrap items-center gap-2 py-3">
                 <span class="min-w-32 flex-1 font-medium">{section?.label}</span>
-                <Button variant="outlined" aria-pressed={item.visible} aria-label={`${section?.label} ${item.visible ? 'ausblenden' : 'einblenden'}`} onclick={() => { item.visible = !item.visible; }}>{item.visible ? 'Sichtbar' : 'Ausgeblendet'}</Button>
+                <Button variant="outlined" aria-pressed={item.visible} aria-label={`${section?.label} anzeigen`} title={item.visible ? 'Ausblenden' : 'Einblenden'} onclick={() => { item.visible = !item.visible; }}>
+                    {#if item.visible}<Eye class="h-4 w-4" aria-hidden="true" />{:else}<EyeOff class="h-4 w-4" aria-hidden="true" />{/if}
+                </Button>
                 <Button variant="outlined" aria-label={`${section?.label} nach oben`} disabled={index === 0} onclick={() => move(item.id, -1)}><ArrowUp class="h-4 w-4" aria-hidden="true" /></Button>
                 <Button variant="outlined" aria-label={`${section?.label} nach unten`} disabled={index === editable.length - 1} onclick={() => move(item.id, 1)}><ArrowDown class="h-4 w-4" aria-hidden="true" /></Button>
             </li>
