@@ -143,7 +143,7 @@
                     >
                         Noch keine Salden.
                     </p>{:else}<ul class="divide-y divide-surface-300-700/40">
-                        {#each overview.balances as balance (balance.userId)}{@const person = overview.users.find((user) => user.id === balance.userId)}<li
+                        {#each overview.balances as balance (balance.userId)}{const person = $derived(overview.users.find((user) => user.id === balance.userId))}<li
                                 class="flex items-center justify-between gap-4 px-5 py-3.5"
                             >
                                 <div class="flex min-w-0 items-center gap-3">
@@ -194,11 +194,10 @@
                 >
                     Noch keine Transaktionen.
                 </p>{:else}<ul class="divide-y divide-surface-300-700/40">
-                    {#each overview.transactions as transaction (transaction.id)}{@const summary =
-                            participantSummary(
+                    {#each overview.transactions as transaction (transaction.id)}{const summary = $derived(participantSummary(
                                 transaction.kind,
                                 transaction.allocations,
-                            )}
+                            ))}
                         <li class="px-5 py-4">
                             <div class="flex flex-wrap justify-between gap-3">
                                 <div>

@@ -99,7 +99,7 @@
     {#snippet description()}Blende Bereiche ein oder aus und ändere ihre Reihenfolge.{/snippet}
     <ul class="divide-y divide-surface-300-700/40">
         {#each editable as item, index (item.id)}
-            {@const section = dashboardSections.find((candidate) => candidate.id === item.id)}
+            {const section = $derived(dashboardSections.find((candidate) => candidate.id === item.id))}
             <li animate:flip={{ duration: prefersReducedMotion.current ? 0 : 220 }} class="flex flex-wrap items-center gap-2 py-3">
                 <span class="min-w-32 flex-1 font-medium">{section?.label}</span>
                 <Button variant="outlined" aria-pressed={item.visible} aria-label={`${section?.label} anzeigen`} title={item.visible ? 'Ausblenden' : 'Einblenden'} onclick={() => { item.visible = !item.visible; }}>

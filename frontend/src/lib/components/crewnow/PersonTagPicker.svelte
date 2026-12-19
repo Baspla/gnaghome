@@ -66,7 +66,7 @@
             {#if selectedIds.length}
                 <ul class="flex flex-wrap gap-2" aria-label="Ausgewählte Personen">
                     {#each selectedIds as id (id)}
-                        {@const selectedPerson = availablePeople.find((person) => person.id === id)}
+                        {const selectedPerson = $derived(availablePeople.find((person) => person.id === id))}
                         <li class="flex items-center gap-2 rounded-full bg-primary-100-900 px-2 py-1 text-sm text-primary-900-100">
                             {#if selectedPerson}
                                 <ProfilePicture userId={selectedPerson.id} image={selectedPerson.image} name={selectedPerson.name} size="h-6 w-6 text-xs" />

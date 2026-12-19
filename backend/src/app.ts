@@ -22,6 +22,7 @@ import { createStatsModule } from './apps/stats/module';
 import { createDatabaseOverviewModule } from './platform/database/module';
 import { createTasksModule } from './platform/tasks/module';
 import { createWebhooksModule } from './platform/webhooks/module';
+import { env } from './env';
 
 const logger = createLogger('app');
 
@@ -97,6 +98,11 @@ export type AppDependencies = {
 
 export type AppServices = Pick<AppDependencies, 'userService'>;
 
+export function logRequest(request: Request, requestLogger: Pick<typeof logger, 'debug'> = logger) {
+    const url = new URL(request.url);
+    requestLogger.debug('request', { method: request.method, url: `${url.origin}${url.pathname}` });
+}
+
 export function createApp(dependencies: AppDependencies) {
     const authMiddleware = createAuthMiddleware(
         dependencies.getSession,
@@ -111,7 +117,7 @@ export function createApp(dependencies: AppDependencies) {
                 // Retain the old gateway URL while the module is now platform/realtime.
                 request.url.includes('/api/v1/gateway/token')
             ) return;
-            logger.debug('request', { method: request.method, url: request.url });
+            logRequest(request);
         })
         .onError(({ code, error, set }) => {
             if (code === 'NOT_FOUND') {
@@ -127,7 +133,10 @@ export function createApp(dependencies: AppDependencies) {
             set.status = 500;
             return { error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } };
         })
-        .use(cors())
+        .use(cors({
+            origin: (request) => [env.HOSTNAME, env.BETTER_AUTH_URL].some((url) => new URL(url).origin === request.headers.get('origin')),
+            credentials: true,
+        }))
         .use(cookie())
         .use(authMiddleware)
         .group('/api', (api) =>

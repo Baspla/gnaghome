@@ -42,8 +42,8 @@
         aria-label="Aktivitäten nach Bereich filtern"
     >
         {#each ACTIVITY_FEED_FILTERS as filter (filter.id)}
-            {@const enabled = activityFeedFilters.state[filter.id]}
-            {@const Icon = filterIcons[filter.id]}
+            {const enabled = $derived(activityFeedFilters.state[filter.id])}
+            {const Icon = $derived(filterIcons[filter.id])}
             <Button
                 type="button"
                 aria-label={`${filter.label} filtern`}

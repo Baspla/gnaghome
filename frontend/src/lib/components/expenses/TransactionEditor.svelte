@@ -173,7 +173,7 @@
 {:else}
     {#if error}<p bind:this={errorElement} tabindex="-1" role="alert" class="rounded-xl bg-error-100-900 p-3 text-error-800-200 focus:outline-none focus:ring-2 focus:ring-error-500">{error}</p>{/if}
     {#if preview}
-        {@const payer = overview.users.find((person) => person.id === preview?.payerUserId)}
+        {const payer = $derived(overview.users.find((person) => person.id === preview?.payerUserId))}
         <section class="space-y-4 rounded-2xl border border-surface-300-700/40 bg-surface-100-900/30 p-5">
             <h2 class="text-2xl font-semibold"><InlineText text={preview.title} /></h2>
             <p class="text-3xl font-bold">{formatEuro(preview.amountCents)}</p>
@@ -189,7 +189,7 @@
             <h3 class="font-semibold">{preview.kind === 'TRANSFER' ? 'Empfänger' : 'Beteiligte Personen'}</h3>
             <ul class="divide-y divide-surface-300-700/40">
                 {#each preview.allocations as allocation (allocation.userId)}
-                    {@const person = overview.users.find((user) => user.id === allocation.userId)}
+                    {const person = $derived(overview.users.find((user) => user.id === allocation.userId))}
                     <li class="flex items-center justify-between gap-4 py-2">
                         <span class="flex min-w-0 items-center gap-2"><span aria-hidden="true" class="shrink-0"><ProfileAvatar image={person?.image} name={person?.name ?? 'Unbekannt'} size="h-8 w-8 text-sm" /></span><span class="truncate">{person?.name ?? 'Unbekannt'}</span></span>
                         <span class="shrink-0">{formatEuro(allocation.amountCents)}</span>
@@ -199,7 +199,7 @@
             <div class="flex flex-wrap gap-2"><Button variant="outlined" onclick={() => preview = null} disabled={busy}>Zurück</Button><Button onclick={save} disabled={busy}>{busy ? 'Speichern …' : transactionId ? 'Änderung speichern' : 'Transaktion erstellen'}</Button></div>
         </section>
     {:else}
-        {@const payer = overview.users.find((person) => person.id === payerUserId)}
+        {const payer = $derived(overview.users.find((person) => person.id === payerUserId))}
         <form class="space-y-5" onsubmit={(event) => { event.preventDefault(); preparePreview(); }}>
             <div><label for="expense-amount" class="text-sm font-semibold">Betrag in Euro</label><div class="field-group mt-2 grid-cols-[1fr_auto] gap-0"><input id="expense-amount" class="input min-w-0 text-3xl font-bold" inputmode="decimal" placeholder="0,00" bind:value={amount} required /><span class="label label-text preset-tonal px-4 text-2xl" aria-hidden="true">€</span></div></div>
             <div><p class="mb-2 text-sm font-semibold">Art</p><SingleChoice label="Transaktionsart" bind:value={kind} onValueChange={(nextKind) => category = categoryForKindChange(nextKind, category)} class="grid grid-cols-3 gap-2"><SingleChoiceItem value="EXPENSE">Ausgabe</SingleChoiceItem><SingleChoiceItem value="INCOME">Einnahme</SingleChoiceItem><SingleChoiceItem value="TRANSFER">Überweisung</SingleChoiceItem></SingleChoice></div>

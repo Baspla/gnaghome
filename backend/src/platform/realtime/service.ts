@@ -49,7 +49,6 @@ export function createCentrifugoPublisher(
     fetcher: (input: string | URL | Request, init?: RequestInit) => Promise<Response> = fetch,
 ): CentrifugoPublisher {
     return async (payload) => {
-        logger.debug('sending api broadcast');
         const response = await fetcher(`${baseUrl}/api/broadcast`, {
             method: 'POST',
             headers: {
@@ -59,7 +58,6 @@ export function createCentrifugoPublisher(
             },
             body: JSON.stringify(payload),
         });
-        logger.debug('centrifugo response', { status: response.status, statusText: response.statusText });
         return response;
     };
 }

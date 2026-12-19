@@ -30,7 +30,6 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "svelte": "^5.62.0",
-    "svelte-adapter-bun": "^1.0.2",
     "svelte-check": "^4.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",

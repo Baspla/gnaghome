@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { Elysia } from 'elysia';
-import { createApp, type AppDependencies } from './app';
+import { createApp, logRequest, type AppDependencies } from './app';
 import { ok } from './lib/result';
 import { createAuthMiddleware } from './platform/auth';
 import { createRealtimeModule } from './platform/realtime';
@@ -206,6 +206,29 @@ function makeTestApp() {
 }
 
 describe('backend HTTP app', () => {
+    it('never logs request query strings containing credentials', () => {
+        const debug = mock(() => {});
+        logRequest(new Request('http://localhost:3000/api/betterauth/auth/callback/gnagplus?code=secret&state=secret'), { debug });
+        expect(debug).toHaveBeenCalledWith('request', { method: 'GET', url: 'http://localhost:3000/api/betterauth/auth/callback/gnagplus' });
+    });
+    it('allows credentialed authentication requests only from the configured frontend origin', async () => {
+        const app = makeTestApp();
+        const preflight = (origin: string) => app.handle(new Request('http://localhost:3000/api/betterauth/auth/sign-in/social', {
+            method: 'OPTIONS',
+            headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' },
+        }));
+        const allowed = await preflight('http://localhost:5173');
+        expect(allowed.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
+        expect(allowed.headers.get('access-control-allow-credentials')).toBe('true');
+        const denied = await preflight('https://untrusted.example');
+        expect(denied.headers.get('access-control-allow-origin')).toBeNull();
+
+        const response = await app.handle(new Request('http://localhost:3000/api/betterauth/auth/get-session', {
+            headers: { origin: 'http://localhost:5173' },
+        }));
+        expect(response.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
+        expect(response.headers.get('access-control-allow-credentials')).toBe('true');
+    });
     beforeEach(() => {
         session = null;
         getUserAsUser.mockClear();

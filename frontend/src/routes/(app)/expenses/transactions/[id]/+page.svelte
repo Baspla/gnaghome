@@ -64,8 +64,8 @@
     <a href="/expenses" class="text-sm text-primary-700-300 hover:underline"><ArrowLeftIcon class="inline h-4 w-4" aria-hidden="true" /> Zurück zu Ausgaben</a>
     {#if loading}<p role="status">Transaktion wird geladen …</p>
     {:else if transaction}
-        {@const payer = personFor(transaction.payerUserId)}
-        {@const creator = transaction.createdByUserId ? personFor(transaction.createdByUserId) : undefined}
+        {const payer = $derived(personFor(transaction.payerUserId))}
+        {const creator = $derived(transaction.createdByUserId ? personFor(transaction.createdByUserId) : undefined)}
         <header class="flex flex-wrap items-start justify-between gap-4"><div><h1 class="text-2xl font-bold"><InlineText text={transaction.title} /></h1><p class="mt-1 text-sm text-surface-600-400">{transaction.kind === 'EXPENSE' ? 'Ausgabe' : transaction.kind === 'INCOME' ? 'Einnahme' : 'Überweisung'} · {new Intl.DateTimeFormat('de-DE', { dateStyle: 'long' }).format(new Date(transaction.occurredAt))}</p></div><Button variant="outlined" href={`/expenses/transactions/${encodeURIComponent(transaction.id)}/edit`}>Bearbeiten</Button></header>
         <section class="space-y-4 rounded-2xl border border-surface-300-700/40 bg-surface-100-900/30 p-5">
             <p class="text-3xl font-bold">{formatEuro(transaction.amountCents)}</p>
@@ -78,7 +78,7 @@
             <h2 class="font-semibold">{transaction.kind === 'TRANSFER' ? 'Empfänger' : 'Beteiligte Personen'}</h2>
             <ul class="divide-y divide-surface-300-700/40">
                 {#each transaction.allocations as allocation (allocation.userId)}
-                    {@const person = personFor(allocation.userId)}
+                    {const person = $derived(personFor(allocation.userId))}
                     <li class="flex items-center justify-between gap-4 py-2">
                         <div class="flex min-w-0 items-center gap-2">
                             <ProfilePicture userId={person?.id} image={person?.image} name={person?.name ?? 'Unbekannt'} size="h-8 w-8 text-sm" />

@@ -96,12 +96,12 @@
         <p class="mt-3 text-sm text-surface-600-400">Kein AniList-Konto verknüpft.</p>
     {:else}
         {#each visibleMediaSections as section (section.mediaType)}
-            {@const mediaType = section.mediaType as Statistic['mediaType']}
+            {const mediaType = $derived(section.mediaType as Statistic['mediaType'])}
             <div class="mt-4">
                 <h3 class="font-semibold">{section.label}</h3>
                 <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label={`${section.label}-Status` }>
                     {#each statusDefinitions as definition (definition.status)}
-                        {@const block = getBlock(mediaType, definition.status)}
+                        {const block = $derived(getBlock(mediaType, definition.status))}
                         <Popover.Root>
                             <Popover.Trigger
                                 type="button"
