@@ -1,6 +1,6 @@
 {
   "name": "gnaghome",
-  "version": "3.3.3",
+  "version": "3.3.4",
   "private": true,
   "workspaces": [
     "backend",
@@ -22,10 +22,10 @@
     "db:checkpoint": "bun --filter @gnaghome/backend db:checkpoint"
   },
   "devDependencies": {
-    "bun-types": "^1.4.0"
+    "bun-types": "^1.5.0"
   },
   "dependencies": {
-    "rollup": "^4.62.5",
-    "vite": "^8.2.2"
+    "rollup": "^4.71.1",
+    "vite": "^8.4.4"
   }
 }

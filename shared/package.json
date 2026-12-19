@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "dependencies": {
-    "elysia": "^1.4.29"
+    "elysia": "^1.4.33"
   },
   "scripts": {
     "test": "bun test"
