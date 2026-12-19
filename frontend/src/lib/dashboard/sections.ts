@@ -9,6 +9,6 @@ export const dashboardSections = [
     { id: 'activity', label: 'Aktivitäten', component: ActivitySection },
     { id: 'crewnow', label: 'CrewNow', component: CrewNowSection },
     { id: 'stats', label: 'Statistiken', component: StatsSection },
-    { id: 'callit', label: 'Call it', component: CallItStatsCard },
     { id: 'expenses', label: 'Ausgaben', component: ExpenseStatsCard },
+    { id: 'callit', label: 'Call it', component: CallItStatsCard },
 ] as const;

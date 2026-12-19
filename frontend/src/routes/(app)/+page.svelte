@@ -85,9 +85,11 @@
     {#if loading}<p role="status" class="text-surface-600-400">Dashboard wird geladen …</p>
     {:else if loaded && visible.length === 0}<p class="rounded-2xl border border-surface-300-700/60 p-5 text-surface-600-400">Alle Bereiche sind ausgeblendet. Über „Dashboard anpassen“ kannst du sie wieder einblenden.</p>
     {:else if loaded}
-        <div class="grid items-start gap-5 lg:grid-cols-2">
+        <div class="columns-1 gap-5 lg:columns-2">
             {#each visible as section (section.id)}
-                <section.component {userId} />
+                <div class="mb-5 break-inside-avoid">
+                    <section.component {userId} />
+                </div>
             {/each}
         </div>
     {/if}
